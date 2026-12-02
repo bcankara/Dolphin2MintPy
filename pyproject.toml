@@ -1,0 +1,79 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dolphin2mintpy"
+version = "1.0.0"
+description = "Write MintPy input files directly from a Dolphin InSAR run."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+    { name = "Burak Can Kara", email = "burakcan.kara@amasya.edu.tr" },
+]
+keywords = [
+    "InSAR",
+    "Dolphin",
+    "MintPy",
+    "interferometry",
+    "geodesy",
+    "SAR",
+    "time-series",
+    "phase-linking",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: GIS",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+]
+dependencies = [
+    "numpy",
+    "h5py",
+    "pyyaml",
+    "rasterio>=1.4",
+    "pyproj",
+    "mintpy>=1.6.4",
+    "textual>=8.0",
+    "rich",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "build",
+    "twine",
+    "ruff",
+    "pre-commit",
+]
+
+[project.scripts]
+dolphin2mintpy = "dolphin2mintpy.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/bcankara/Dolphin2MintPy"
+Repository = "https://github.com/bcankara/Dolphin2MintPy"
+Issues = "https://github.com/bcankara/Dolphin2MintPy/issues"
+Documentation = "https://github.com/bcankara/Dolphin2MintPy#readme"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dolphin2mintpy"]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

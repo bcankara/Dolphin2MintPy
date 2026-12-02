@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install ruff
+        run: pip install ruff==0.17.6
+
+      - name: Run ruff check
+        run: ruff check src/ tests/ examples/
+
+      - name: Run ruff format check
+        run: ruff format --check src/ tests/ examples/
+
+  test:
+    name: Test (${{ matrix.os }}, Python ${{ matrix.python-version }}, conda-forge)
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+      - uses: actions/checkout@v5
+
+      # MintPy and rasterio come from conda-forge; the tests run rasterio, h5py and MintPy on
+      # generated files (GeoTIFF, HDF5, ISCE-style rasters).
+      - name: Set up conda-forge environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          python-version: ${{ matrix.python-version }}
+          miniforge-version: latest
+          channels: conda-forge
+          channel-priority: strict
+          activate-environment: d2m
+
+      # The same requirements as pyproject.toml, with the same lower bounds, plus the test tools.
+      - name: Install dependencies
+        run: |
+          mamba install -y -n d2m "mintpy>=1.6.4" "dask>=2024.8" "rasterio>=1.4" pyproj h5py pyyaml numpy "textual>=8.0" rich pytest pytest-cov
+          pip install --no-deps -e .
+
+      - name: Show versions
+        run: |
+          python -c "import mintpy, rasterio, numpy, h5py, textual; print('mintpy', mintpy.__version__, '| rasterio', rasterio.__version__, '| numpy', numpy.__version__, '| h5py', h5py.__version__, '| textual', textual.__version__)"
+
+      - name: Run tests with coverage
+        run: pytest tests/ -v --tb=short --cov=dolphin2mintpy --cov-report=term-missing --cov-report=xml
+
+      - name: Upload coverage report
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.11'
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-xml
+          path: coverage.xml
+
+  package:
+    name: Wheel (build, twine check, clean install)
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Build the sdist and the wheel
+        run: |
+          pip install build twine
+          python -m build
+          twine check dist/*
+
+      # A clean virtual environment holds nothing but the wheel and the dependencies pip
+      # resolves from the wheel's metadata; the checkout is not on the path.
+      - name: Install the wheel in a clean environment and smoke-test it
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/clean/bin/python" -c "
+          import dolphin2mintpy, importlib.resources
+          from dolphin2mintpy import report_html
+          logo = importlib.resources.files('dolphin2mintpy').joinpath('resources/logo.png')
+          assert logo.is_file() and logo.read_bytes()[:4] == b'\x89PNG', 'logo missing from the wheel'
+          assert report_html.logo_data_uri(), 'logo not readable by the report'
+          print('dolphin2mintpy', dolphin2mintpy.__version__, 'from', dolphin2mintpy.__file__)
+          "
+          "$RUNNER_TEMP/clean/bin/dolphin2mintpy" --help > /dev/null
+          "$RUNNER_TEMP/clean/bin/python" -m dolphin2mintpy --help > /dev/null
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v6
+        with:
+          name: dist
+          path: dist/

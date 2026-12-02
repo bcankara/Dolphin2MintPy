@@ -1,0 +1,776 @@
+<productmanager_name>
+  <property name="family">
+    <value>productmanager</value>
+    <doc>Instance family name</doc>
+  </property>
+  <component name="instance">
+    <factorymodule>isceobj.Sensor.TOPS.TOPSSwathSLCProduct</factorymodule>
+    <factoryname>TOPSSwathSLCProduct</factoryname>
+    <property name="ascendingnodetime">
+      <value>2024-01-07 04:26:13.974692</value>
+      <doc>Ascending node time corresponding to the acquisition</doc>
+    </property>
+    <component name="bursts">
+      <factorymodule>iscesys.Component</factorymodule>
+      <factoryname>createTraitSeq</factoryname>
+      <args>('burst',)</args>
+      <doc>Trait sequence of burst SLCs</doc>
+      <component name="burst1">
+        <factorymodule>isceobj.Sensor.TOPS.BurstSLC</factorymodule>
+        <factoryname>BurstSLC</factoryname>
+        <property name="azimuthtimeinterval">
+          <value>0.002055556299999998</value>
+          <doc>Azimuth time interval between lines in seconds</doc>
+        </property>
+        <property name="burststartutc">
+          <value>2024-01-07 05:04:29.912630</value>
+          <doc>Actual sensing time corresponding to start of the burst</doc>
+        </property>
+        <property name="burststoputc">
+          <value>2024-01-07 05:04:30.816049</value>
+          <doc>Actual sensing time corresponding to end of the burst</doc>
+        </property>
+        <component name="orbit">
+          <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+          <factoryname>createOrbit</factoryname>
+          <doc>Orbit information</doc>
+          <component name="state_vectors">
+            <factorymodule>iscesys.Component</factorymodule>
+            <factoryname>createTraitSeq</factoryname>
+            <args>('statevector',)</args>
+            <doc>Testing Trait Sequence</doc>
+            <property name="_factorname">
+              <value>default</value>
+              <doc>Factory Name used in the Trait Sequence</doc>
+            </property>
+            <property name="_factory">
+              <value>True</value>
+              <doc>Flag - Factory/Parameter</doc>
+            </property>
+            <property name="_mandatory">
+              <value>False</value>
+              <doc>Mandatory Field of the module used in Trait Sequence</doc>
+            </property>
+            <property name="_modulename">
+              <value>StateVector</value>
+              <doc>Module name used in Trait Sequence</doc>
+            </property>
+            <property name="_private">
+              <value>True</value>
+              <doc>Private Field of the module used in Trait Sequence</doc>
+            </property>
+            <property name="family">
+              <value>TraitSeq</value>
+              <doc>Instance family name</doc>
+            </property>
+            <property name="name">
+              <value>['statevector1', 'statevector2', 'statevector3', 'statevector4', 'statevector5', 'statevector6', 'statevector7', 'statevector8', 'statevector9', 'statevector10', 'statevector11', 'statevector12', 'statevector13']</value>
+              <doc>Holds the sequence of names</doc>
+            </property>
+            <component name="statevector1">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4768091.902726, 1950759.403641, 4841606.115694]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:03:32</value>
+              </property>
+              <property name="velocity">
+                <value>[5372.483645, 207.335069, -5360.125063]</value>
+              </property>
+            </component>
+            <component name="statevector10">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5229326.432442, 1957468.29624, 4337806.384931]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:02</value>
+              </property>
+              <property name="velocity">
+                <value>[4868.818287, -57.266541, -5826.906814]</value>
+              </property>
+            </component>
+            <component name="statevector11">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5277720.115675, 1956750.562253, 4279293.484048]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:12</value>
+              </property>
+              <property name="velocity">
+                <value>[4809.820689, -86.26464, -5875.563387]</value>
+              </property>
+            </component>
+            <component name="statevector12">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5325520.903721, 1955743.322095, 4220297.325251]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:22</value>
+              </property>
+              <property name="velocity">
+                <value>[4750.240386, -115.167095, -5923.557498]</value>
+              </property>
+            </component>
+            <component name="statevector13">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5372723.003685, 1954447.552691, 4160824.560509]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:32</value>
+              </property>
+              <property name="velocity">
+                <value>[4690.084204, -143.96981, -5970.883686]</value>
+              </property>
+            </component>
+            <component name="statevector2">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4821549.986293, 1952684.350422, 4787732.556142]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:03:42</value>
+              </property>
+              <property name="velocity">
+                <value>[5319.025766, 177.663606, -5414.485679]</value>
+              </property>
+            </component>
+            <component name="statevector3">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4874470.281609, 1954312.868766, 4733318.435159]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:03:52</value>
+              </property>
+              <property name="velocity">
+                <value>[5264.927022, 148.050088, -5468.236348]</value>
+              </property>
+            </component>
+            <component name="statevector4">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4926846.410784, 1955645.559404, 4678369.882893]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:02</value>
+              </property>
+              <property name="velocity">
+                <value>[5210.193562, 118.498772, -5521.370943]</value>
+              </property>
+            </component>
+            <component name="statevector5">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4978672.05785, 1956683.065559, 4622893.090386]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:12</value>
+              </property>
+              <property name="velocity">
+                <value>[5154.831618, 89.013899, -5573.883404]</value>
+              </property>
+            </component>
+            <component name="statevector6">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5029940.969473, 1957426.072793, 4566894.308877]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:22</value>
+              </property>
+              <property name="velocity">
+                <value>[5098.847502, 59.599695, -5625.767746]</value>
+              </property>
+            </component>
+            <component name="statevector7">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5080646.955756, 1957875.308844, 4510379.849102]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:32</value>
+              </property>
+              <property name="velocity">
+                <value>[5042.247606, 30.260368, -5677.018058]</value>
+              </property>
+            </component>
+            <component name="statevector8">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5130783.891063, 1958031.543453, 4453356.08057]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:42</value>
+              </property>
+              <property name="velocity">
+                <value>[4985.038398, 1.000108, -5727.628501]</value>
+              </property>
+            </component>
+            <component name="statevector9">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5180345.714863, 1957895.588184, 4395829.430883]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:52</value>
+              </property>
+              <property name="velocity">
+                <value>[4927.226419, -28.176913, -5777.593315]</value>
+              </property>
+            </component>
+          </component>
+        </component>
+        <property name="orbitnumber">
+          <value>51996</value>
+          <doc>Orbit number for bookkeeping</doc>
+        </property>
+        <property name="passdirection">
+          <value>DESCENDING</value>
+          <doc>Ascending or descending</doc>
+        </property>
+        <property name="polarization">
+          <value>VV</value>
+          <doc>Polarization</doc>
+        </property>
+        <property name="pulserepetitionfrequency">
+          <value>1685.817302492702</value>
+          <doc>Pulse repetition frequency in Hz</doc>
+        </property>
+        <property name="radarwavelength">
+          <value>0.05546576</value>
+          <doc>Radar wavelength in m</doc>
+        </property>
+        <property name="rangepixelsize">
+          <value>2.329562114715323</value>
+          <doc>Slant range pixel size in m</doc>
+        </property>
+        <property name="sensingstart">
+          <value>2024-01-07 05:04:28.780242</value>
+          <doc>UTC time corresponding to first line of burst SLC</doc>
+        </property>
+        <property name="sensingstop">
+          <value>2024-01-07 05:04:31.910854</value>
+          <doc>UTC time corresponding to last line of burst SLC</doc>
+        </property>
+        <property name="startingrange">
+          <value>902023.9907526228</value>
+          <doc>Slant range to first pixel in m</doc>
+        </property>
+        <property name="swathnumber">
+          <value>3</value>
+          <doc>Swath number for bookkeeping</doc>
+        </property>
+        <property name="tracknumber">
+          <value>124</value>
+          <doc>Track number for bookkeeping</doc>
+        </property>
+      </component>
+      <component name="burst2">
+        <factorymodule>isceobj.Sensor.TOPS.BurstSLC</factorymodule>
+        <factoryname>BurstSLC</factoryname>
+        <property name="azimuthtimeinterval">
+          <value>0.002055556299999998</value>
+          <doc>Azimuth time interval between lines in seconds</doc>
+        </property>
+        <property name="burststartutc">
+          <value>2024-01-07 05:04:32.670907</value>
+          <doc>Actual sensing time corresponding to start of the burst</doc>
+        </property>
+        <property name="burststoputc">
+          <value>2024-01-07 05:04:33.574326</value>
+          <doc>Actual sensing time corresponding to end of the burst</doc>
+        </property>
+        <component name="orbit">
+          <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+          <factoryname>createOrbit</factoryname>
+          <doc>Orbit information</doc>
+          <component name="state_vectors">
+            <factorymodule>iscesys.Component</factorymodule>
+            <factoryname>createTraitSeq</factoryname>
+            <args>('statevector',)</args>
+            <doc>Testing Trait Sequence</doc>
+            <property name="_factorname">
+              <value>default</value>
+              <doc>Factory Name used in the Trait Sequence</doc>
+            </property>
+            <property name="_factory">
+              <value>True</value>
+              <doc>Flag - Factory/Parameter</doc>
+            </property>
+            <property name="_mandatory">
+              <value>False</value>
+              <doc>Mandatory Field of the module used in Trait Sequence</doc>
+            </property>
+            <property name="_modulename">
+              <value>StateVector</value>
+              <doc>Module name used in Trait Sequence</doc>
+            </property>
+            <property name="_private">
+              <value>True</value>
+              <doc>Private Field of the module used in Trait Sequence</doc>
+            </property>
+            <property name="family">
+              <value>TraitSeq</value>
+              <doc>Instance family name</doc>
+            </property>
+            <property name="name">
+              <value>['statevector1', 'statevector2', 'statevector3', 'statevector4', 'statevector5', 'statevector6', 'statevector7', 'statevector8', 'statevector9', 'statevector10', 'statevector11', 'statevector12', 'statevector13']</value>
+              <doc>Holds the sequence of names</doc>
+            </property>
+            <component name="statevector1">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4768091.902726, 1950759.403641, 4841606.115694]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:03:32</value>
+              </property>
+              <property name="velocity">
+                <value>[5372.483645, 207.335069, -5360.125063]</value>
+              </property>
+            </component>
+            <component name="statevector10">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5229326.432442, 1957468.29624, 4337806.384931]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:02</value>
+              </property>
+              <property name="velocity">
+                <value>[4868.818287, -57.266541, -5826.906814]</value>
+              </property>
+            </component>
+            <component name="statevector11">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5277720.115675, 1956750.562253, 4279293.484048]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:12</value>
+              </property>
+              <property name="velocity">
+                <value>[4809.820689, -86.26464, -5875.563387]</value>
+              </property>
+            </component>
+            <component name="statevector12">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5325520.903721, 1955743.322095, 4220297.325251]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:22</value>
+              </property>
+              <property name="velocity">
+                <value>[4750.240386, -115.167095, -5923.557498]</value>
+              </property>
+            </component>
+            <component name="statevector13">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5372723.003685, 1954447.552691, 4160824.560509]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:05:32</value>
+              </property>
+              <property name="velocity">
+                <value>[4690.084204, -143.96981, -5970.883686]</value>
+              </property>
+            </component>
+            <component name="statevector2">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4821549.986293, 1952684.350422, 4787732.556142]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:03:42</value>
+              </property>
+              <property name="velocity">
+                <value>[5319.025766, 177.663606, -5414.485679]</value>
+              </property>
+            </component>
+            <component name="statevector3">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4874470.281609, 1954312.868766, 4733318.435159]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:03:52</value>
+              </property>
+              <property name="velocity">
+                <value>[5264.927022, 148.050088, -5468.236348]</value>
+              </property>
+            </component>
+            <component name="statevector4">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4926846.410784, 1955645.559404, 4678369.882893]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:02</value>
+              </property>
+              <property name="velocity">
+                <value>[5210.193562, 118.498772, -5521.370943]</value>
+              </property>
+            </component>
+            <component name="statevector5">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[4978672.05785, 1956683.065559, 4622893.090386]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:12</value>
+              </property>
+              <property name="velocity">
+                <value>[5154.831618, 89.013899, -5573.883404]</value>
+              </property>
+            </component>
+            <component name="statevector6">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5029940.969473, 1957426.072793, 4566894.308877]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:22</value>
+              </property>
+              <property name="velocity">
+                <value>[5098.847502, 59.599695, -5625.767746]</value>
+              </property>
+            </component>
+            <component name="statevector7">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5080646.955756, 1957875.308844, 4510379.849102]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:32</value>
+              </property>
+              <property name="velocity">
+                <value>[5042.247606, 30.260368, -5677.018058]</value>
+              </property>
+            </component>
+            <component name="statevector8">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5130783.891063, 1958031.543453, 4453356.08057]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:42</value>
+              </property>
+              <property name="velocity">
+                <value>[4985.038398, 1.000108, -5727.628501]</value>
+              </property>
+            </component>
+            <component name="statevector9">
+              <factorymodule>isceobj.Orbit.Orbit</factorymodule>
+              <factoryname>StateVector</factoryname>
+              <property name="family">
+                <value>_family</value>
+                <doc>Instance family name</doc>
+              </property>
+              <property name="name">
+                <value>_family_name</value>
+                <doc>Instance name</doc>
+              </property>
+              <property name="position">
+                <value>[5180345.714863, 1957895.588184, 4395829.430883]</value>
+              </property>
+              <property name="time">
+                <value>2024-01-07 05:04:52</value>
+              </property>
+              <property name="velocity">
+                <value>[4927.226419, -28.176913, -5777.593315]</value>
+              </property>
+            </component>
+          </component>
+        </component>
+        <property name="orbitnumber">
+          <value>51996</value>
+          <doc>Orbit number for bookkeeping</doc>
+        </property>
+        <property name="passdirection">
+          <value>DESCENDING</value>
+          <doc>Ascending or descending</doc>
+        </property>
+        <property name="polarization">
+          <value>VV</value>
+          <doc>Polarization</doc>
+        </property>
+        <property name="pulserepetitionfrequency">
+          <value>1685.817302492702</value>
+          <doc>Pulse repetition frequency in Hz</doc>
+        </property>
+        <property name="radarwavelength">
+          <value>0.05546576</value>
+          <doc>Radar wavelength in m</doc>
+        </property>
+        <property name="rangepixelsize">
+          <value>2.329562114715323</value>
+          <doc>Slant range pixel size in m</doc>
+        </property>
+        <property name="sensingstart">
+          <value>2024-01-07 05:04:31.526465</value>
+          <doc>UTC time corresponding to first line of burst SLC</doc>
+        </property>
+        <property name="sensingstop">
+          <value>2024-01-07 05:04:34.657077</value>
+          <doc>UTC time corresponding to last line of burst SLC</doc>
+        </property>
+        <property name="startingrange">
+          <value>902023.9907526228</value>
+          <doc>Slant range to first pixel in m</doc>
+        </property>
+        <property name="swathnumber">
+          <value>3</value>
+          <doc>Swath number for bookkeeping</doc>
+        </property>
+        <property name="tracknumber">
+          <value>124</value>
+          <doc>Track number for bookkeeping</doc>
+        </property>
+      </component>
+    </component>
+    <property name="mission">
+      <value>S1A</value>
+      <doc>Mission name</doc>
+    </property>
+    <property name="spacecraftname">
+      <value>Sentinel-1</value>
+      <doc>Name of the space craft</doc>
+    </property>
+  </component>
+  <property name="name">
+    <value>productmanager_name</value>
+    <doc>Instance name</doc>
+  </property>
+</productmanager_name>

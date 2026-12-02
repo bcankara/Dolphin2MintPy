@@ -1,0 +1,36 @@
+# dolphin2mintpy run file (written by dolphin2mintpy 1.0.0).
+# Run it with:  dolphin2mintpy load THIS_FILE   (options on the command line override it)
+# Check it with: dolphin2mintpy validate THIS_FILE
+# Relative paths in this file are relative to the directory of this file.
+#
+# The input is always a Dolphin run. 'source' only says where the radar geometry and
+# orbit metadata come from, because Dolphin does not store them.
+
+# Dolphin work directory (contains dolphin_config.yaml, unwrapped/, interferograms/).
+dolphin_dir: /data/site/dolphin
+# isce2: ISCE2 topsStack (radar geometry).  opera: OPERA CSLC-S1 + STATIC + DEM (UTM).
+source: isce2
+# MintPy work directory; inputs/ and metadata_manifest.json are written here.
+out: /data/site/mintpy
+# Replace existing outputs once the new ones are complete.
+overwrite: false
+# How *.zeroed.tif products are used: auto, prefer or ignore.
+zeroed: auto
+# Override the NCORRLOOKS derived from the Dolphin half_window (recorded as 'user').
+# ncorrlooks:  (unset: derived)
+
+isce2:
+  # topsStack root directory (contains reference/, merged/, baselines/).
+  isce_dir: /data/site/isce_stack
+  # Reference XML; default reference/IW*.xml.
+  # meta_file:  (unset: default)
+  # Default merged/geom_reference.
+  # geom_dir:  (unset: default)
+  # Default merged/baselines or baselines.
+  # baseline_dir:  (unset: default)
+  # Crop offset of the Dolphin input in full-resolution pixels, [x0, y0].
+  # src_offset:  (unset: detected)
+
+validate:
+  # Run the pixel checks on N evenly spaced pairs only (unset: all pairs).
+  # sample_pairs:  (unset: all pairs)

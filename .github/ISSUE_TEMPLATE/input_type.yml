@@ -1,0 +1,23 @@
+name: Input type request
+description: Ask for support of another SLC stack or Dolphin layout.
+labels: [enhancement]
+body:
+  - type: input
+    id: stack
+    attributes:
+      label: Input type
+      description: For example another SAR processor, OPERA multi-burst mosaics, or cropped radar Dolphin outputs.
+    validations:
+      required: true
+  - type: textarea
+    id: layout
+    attributes:
+      label: Layout and files
+      description: Where the wavelength, geometry (incidence, azimuth, height), orbit or baselines of this stack are stored, with file or dataset names.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Sample data
+      description: A public product name or a small sample you can share. Do not paste credentials.

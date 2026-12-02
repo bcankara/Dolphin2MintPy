@@ -1,0 +1,42 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Dolphin2MintPy"
+type: software
+version: 1.0.0
+doi: "10.5281/zenodo.24745397"
+date-released: "2026-12-02"
+license: MIT
+repository-code: "https://github.com/bcankara/Dolphin2MintPy"
+url: "https://github.com/bcankara/Dolphin2MintPy"
+abstract: >-
+  Loader and validator that write MintPy input files (ifgramStack.h5 and geometry files) directly
+  from Dolphin phase-linking and unwrapping outputs, with ISCE2 topsStack or OPERA CSLC-S1 side
+  data, and record the source of every metadata field.
+keywords:
+  - InSAR
+  - Dolphin
+  - MintPy
+  - Sentinel-1
+  - time series
+  - ISCE2
+  - OPERA
+authors:
+  - family-names: Kara
+    given-names: Burak Can
+    orcid: "https://orcid.org/0000-0002-6933-0759"
+    affiliation: "Department of Construction, Merzifon Vocational School, Amasya University, Türkiye"
+    email: "burakcan.kara@amasya.edu.tr"
+preferred-citation:
+  type: software
+  title: "Dolphin2MintPy"
+  version: 1.0.0
+  doi: "10.5281/zenodo.24745397"
+  date-released: "2026-12-02"
+  license: MIT
+  url: "https://github.com/bcankara/Dolphin2MintPy"
+  repository-code: "https://github.com/bcankara/Dolphin2MintPy"
+  authors:
+    - family-names: Kara
+      given-names: Burak Can
+      orcid: "https://orcid.org/0000-0002-6933-0759"
+      affiliation: "Department of Construction, Merzifon Vocational School, Amasya University, Türkiye"

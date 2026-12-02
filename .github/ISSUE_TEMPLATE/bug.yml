@@ -1,0 +1,28 @@
+name: Bug report
+description: dolphin2mintpy fails, or writes something that does not match the Dolphin rasters.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The command you ran, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Full output of the command; add `--debug` for a traceback. Paste the FAIL and WARN lines of `validate` if it ran.
+      render: text
+  - type: input
+    id: source
+    attributes:
+      label: Input type
+      description: isce2 or opera, and whether the Dolphin run used strides, bounds or zeroed products.
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: Operating system, and the `extras.environment` block of `metadata_manifest.json` if it was written.
+      render: text
