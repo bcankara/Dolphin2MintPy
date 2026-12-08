@@ -24,6 +24,27 @@ pip install --no-deps -e .
 
 In an environment where MintPy already runs, `pip install .` from the clone is enough. The CI workflow runs the test suite on Linux and macOS with Python 3.10 to 3.13.
 
+Computational requirements: `load` reads the Dolphin products block by block. For the one-year Sentinel-1 stacks of the article (31 to 32 dates, 87 to 90 interferograms), its peak memory was 992 to 3,161 MiB, and the interferogram stack file it writes took 2.0 GB (radar geometry) to 7.4 to 8.5 GB (geocoded UTM grids) of disk space.
+
+## Quick test
+
+The example in [examples/demo](examples/demo) builds a small synthetic Dolphin stack with a known velocity. It then runs `load`, `validate` and MintPy and compares the MintPy velocity with the known one. In the environment from Installation, from the repository root:
+
+```bash
+bash examples/demo/run_demo.sh
+```
+
+It takes about 20 s and ends with `OK: within 0.1 mm/yr`. The working files go to `${TMPDIR:-/tmp}/d2m_demo` (or to a directory given as the first argument), and [examples/demo/expected_validation.json](examples/demo/expected_validation.json) holds the summary of a reference run.
+
+The test suite runs with pytest (about 15 min on a laptop):
+
+```bash
+pip install pytest
+pytest -q
+```
+
+A real example dataset (a Dolphin run over a 400 × 600 crop near Corcoran, California, with its OPERA inputs and expected outputs) is archived at [Zenodo](https://doi.org/10.5281/zenodo.24745397) as `d2m_example_corcoran.tar.gz`; the archive contains its own instructions.
+
 ## Screenshots
 
 Run `dolphin2mintpy` with no arguments to open the full-screen interface, which works in any terminal, also over SSH.
@@ -46,6 +67,8 @@ dolphin2mintpy mintpy-config --mintpy-dir ./mintpy
 
 ## Documentation, citation and licence
 
-- Usage, run file and options: [docs/usage.md](docs/usage.md); validation checks: [docs/validation.md](docs/validation.md); metadata sources: [docs/metadata_sources.md](docs/metadata_sources.md); design: [docs/architecture.md](docs/architecture.md); example: [examples/workflow_example.md](examples/workflow_example.md).
+- User guide (inputs, outputs, run file and options): [docs/usage.md](docs/usage.md); validation checks: [docs/validation.md](docs/validation.md); metadata sources: [docs/metadata_sources.md](docs/metadata_sources.md); design: [docs/architecture.md](docs/architecture.md); example: [examples/workflow_example.md](examples/workflow_example.md).
+- Reproducing the article: the analysis scripts, run configurations and result tables behind the article are archived with release 1.0.0 at [Zenodo](https://doi.org/10.5281/zenodo.24745397) (`experiments_and_results.zip`).
+- Questions and bug reports: [GitHub issues](https://github.com/bcankara/Dolphin2MintPy/issues).
 - Cite as in [CITATION.cff](CITATION.cff): Kara, B. C., Dolphin2MintPy, version 1.0.0, https://doi.org/10.5281/zenodo.24745397.
 - MIT licence, see [LICENSE](LICENSE).
