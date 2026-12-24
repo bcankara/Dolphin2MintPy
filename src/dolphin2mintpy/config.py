@@ -13,7 +13,7 @@ import logging
 from pathlib import Path
 
 from dolphin2mintpy.constants import OutputsExistError
-from dolphin2mintpy.protect import check_not_input, recorded_inputs, resolve
+from dolphin2mintpy.protect import check_not_input, expand, recorded_inputs, resolve
 
 logger = logging.getLogger(__name__)
 
@@ -75,8 +75,8 @@ def generate_config(mintpy_dir, out=None, *, tropo: str = "no", overwrite: bool 
     """
     from dolphin2mintpy import __version__
 
-    mintpy_dir = Path(mintpy_dir)
-    out = mintpy_dir / "smallbaselineApp.cfg" if out is None else Path(out)
+    mintpy_dir = Path(expand(mintpy_dir))
+    out = mintpy_dir / "smallbaselineApp.cfg" if out is None else Path(expand(out))
     if not out.is_absolute() and out.parent == Path("."):
         out = mintpy_dir / out
     # the inputs recorded by `load` (Dolphin directory, side data) are never written to

@@ -56,6 +56,7 @@ from dolphin2mintpy.geometry import (  # noqa: F401 - re-exported for callers of
     is_sentinel1,
 )
 from dolphin2mintpy.independent_mintpy_keys import MINTPY_CONSUMED_ATTRS, is_consumed
+from dolphin2mintpy.protect import expand
 
 logger = logging.getLogger(__name__)
 
@@ -2906,7 +2907,8 @@ def validate(
         "checks": [...], ...}``; each check is ``{name, status, measured, expected, detail}``. Use
         :func:`exit_code` for the CLI return value and :func:`format_report` for text.
     """
-    dolphin_dir, mintpy_dir = _abs(dolphin_dir), _abs(mintpy_dir)
+    dolphin_dir, mintpy_dir = _abs(expand(dolphin_dir)), _abs(expand(mintpy_dir))
+    report_path = expand(report_path)
     checks: list = []
     info: dict = {"dolphin_dir": str(dolphin_dir), "mintpy_dir": str(mintpy_dir)}
     if importlib.util.find_spec("rasterio") is None:

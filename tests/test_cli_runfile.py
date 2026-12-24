@@ -242,3 +242,51 @@ def test_dem_georef_fix_from_the_run_file_and_the_option_that_overrides_it(tmp_p
     with patch("dolphin2mintpy.loader.load", return_value=FAKE_RESULT) as m:
         main(["load", str(run_file), "--dem-georef-fix"])
     assert m.call_args.kwargs["dem_georef_fix"] is True
+
+
+def test_tilde_in_path_arguments_means_the_home_directory(geo, tmp_path, monkeypatch, capsys):
+    home, cwd = tmp_path / "home", tmp_path / "cwd"
+    home.mkdir()
+    cwd.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.chdir(cwd)
+    work = str(geo["syn"].work_dir)
+
+    main(["init", "--dolphin-dir", work, "--out=~/run.yaml", "--mintpy-dir=~/mp"])
+    assert runconfig.read_run_file(home / "run.yaml")["out"] == str(home / "mp")
+    main(["load", "--dolphin-dir", work, "--source", "opera", "--cslc-dir",
+          str(geo["op"].cslc_dir), "--static", str(geo["op"].static_file), "--dem",
+          str(geo["dem"]), "--dem-datum", "ellipsoid", "--out=~/mp"])  # fmt: skip
+    assert (home / "mp" / "inputs" / "ifgramStack.h5").is_file()
+    assert run(["validate", "--dolphin-dir", work, "--mintpy-dir=~/mp",
+                "--report=~/r.json", "--html=~/r.html"]) == 0  # fmt: skip
+    assert (home / "r.json").is_file() and (home / "r.html").is_file()
+    capsys.readouterr()
+    main(["mintpy-config", "--mintpy-dir=~/mp", "--out=~/my.cfg"])
+    assert (home / "my.cfg").is_file() and "~" not in capsys.readouterr().out
+    assert list(cwd.iterdir()) == []
+
+
+def test_tilde_in_library_arguments_is_checked_against_the_inputs(geo, tmp_path, monkeypatch):
+    from dolphin2mintpy.config import generate_config
+    from dolphin2mintpy.loader import load
+    from dolphin2mintpy.validate import validate
+
+    monkeypatch.setenv("HOME", str(geo["syn"].work_dir))
+    monkeypatch.setenv("USERPROFILE", str(geo["syn"].work_dir))
+    monkeypatch.chdir(tmp_path)
+    kw = {"cslc_dir": geo["op"].cslc_dir, "static_file": geo["op"].static_file,
+          "dem_file": geo["dem"]}  # fmt: skip
+    with pytest.raises(ValueError, match="inside the --dolphin-dir"):
+        load(geo["syn"].work_dir, "opera", "~/mintpy", **kw)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
+    load(geo["syn"].work_dir, "opera", "~/mp", **kw)
+    report = validate(geo["syn"].work_dir, "~/mp", report_path="~/r.json")
+    assert report["summary"]["status"] != "FAIL" and (tmp_path / "home" / "r.json").is_file()
+    assert generate_config("~/mp") == tmp_path / "home" / "mp" / "smallbaselineApp.cfg"
+    runconfig.build_settings(geo["syn"].work_dir, "~/x")
+    path = runconfig.write_run_file("~/w.yaml", {"source": "opera"})
+    assert path == tmp_path / "home" / "w.yaml"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["home"]

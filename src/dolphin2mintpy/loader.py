@@ -22,7 +22,7 @@ from dolphin2mintpy import __version__
 from dolphin2mintpy.constants import OutputsExistError
 from dolphin2mintpy.dolphin_io import check_same_grid, find_products, read_dolphin_config
 from dolphin2mintpy.manifest import MetaRecorder, build_acquisition, collect_environment
-from dolphin2mintpy.protect import LOAD_OPTIONS, check_not_input, resolve
+from dolphin2mintpy.protect import LOAD_OPTIONS, check_not_input, expand, resolve
 from dolphin2mintpy.writer import write_geometry, write_ifgram_stack
 
 logger = logging.getLogger(__name__)
@@ -173,8 +173,11 @@ def load(
         raise ValueError(f"block_rows must be >= 1, got {block_rows}")
     if source not in SOURCES:
         raise ValueError(f"Unknown source {source!r}; choose from {', '.join(SOURCES)}")
-    dolphin_dir = Path(dolphin_dir)
-    out_dir = Path(out_dir)
+    dolphin_dir = Path(expand(dolphin_dir))
+    out_dir = Path(expand(out_dir))
+    isce_dir, meta_file, geom_dir = expand(isce_dir), expand(meta_file), expand(geom_dir)
+    baseline_dir, cslc_dir = expand(baseline_dir), expand(cslc_dir)
+    static_file, dem_file = expand(static_file), expand(dem_file)
 
     if source == "isce2":
         if isce_dir is None:

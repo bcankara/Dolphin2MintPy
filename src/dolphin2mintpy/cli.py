@@ -29,6 +29,7 @@ from pathlib import Path
 from dolphin2mintpy import runconfig
 from dolphin2mintpy.constants import OutputsExistError
 from dolphin2mintpy.offsets import parse_offset
+from dolphin2mintpy.protect import expand
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,11 @@ EXIT_USER_ERROR = 2
 EXIT_EXISTS = 3
 EXIT_INTERRUPTED = 130
 GUIDED = ("tui", "wizard")
+#: arguments that hold a path; ``~`` in them means the home directory
+PATH_ARGS = (
+    "runfile", "dolphin_dir", "mintpy_dir", "out", "report", "html", "isce_dir", "meta_file",
+    "geom_dir", "baseline_dir", "cslc_dir", "static", "dem",
+)  # fmt: skip
 
 RASTERIO_MISSING = (
     "rasterio is required but not installed. Install it from conda-forge: "
@@ -343,6 +349,9 @@ def main(args=None):
     """Main CLI entry point."""
     parser = build_parser()
     parsed = parser.parse_args(args)
+    for name in PATH_ARGS:
+        if getattr(parsed, name, None) is not None:
+            setattr(parsed, name, expand(getattr(parsed, name)))
 
     guided = parsed.command in GUIDED or (parsed.command is None and _interactive())
     if not guided:  # the full-screen interface shows progress itself and owns the screen

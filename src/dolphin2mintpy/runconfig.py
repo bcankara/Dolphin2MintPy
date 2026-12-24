@@ -29,6 +29,7 @@ from pathlib import Path
 from dolphin2mintpy.constants import OutputsExistError
 from dolphin2mintpy.detect import DATUMS, ISCE2, OPERA, ZEROED_MODES, preflight
 from dolphin2mintpy.offsets import parse_offset
+from dolphin2mintpy.protect import expand
 
 __all__ = [
     "LOAD_KEYS",
@@ -343,7 +344,7 @@ def render_run_file(settings: dict, *, detected: dict | None = None) -> str:
 
 def write_run_file(path, settings: dict, *, overwrite: bool = False, detected=None) -> Path:
     """Write ``settings`` as a run file; refuse to replace a file without ``overwrite``."""
-    path = Path(path)
+    path = Path(expand(path))
     if path.exists() and not overwrite:
         raise OutputsExistError(f"{path} already exists; pass --overwrite to replace it")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -362,7 +363,8 @@ def build_settings(dolphin_dir, out_dir=None, *, source: str | None = None) -> t
     from dolphin2mintpy.detect import suggest_fields
     from dolphin2mintpy.dolphin_io import read_dolphin_config
 
-    work = Path(dolphin_dir)
+    work = Path(expand(dolphin_dir))
+    out_dir = expand(out_dir)
     if not work.is_dir():
         raise ValueError(f"--dolphin-dir {work.resolve()} is not a directory")
     pre = preflight(work)
