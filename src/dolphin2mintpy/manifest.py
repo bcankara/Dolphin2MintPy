@@ -232,7 +232,9 @@ def git_state(package_dir=None) -> tuple[str, bool | None]:
     """
     here = Path(package_dir or Path(__file__).resolve().parent).resolve()
     root = next((p for p in (here, *here.parents) if (p / ".git").exists()), None)
-    if root is None:
+    # the repository must be this package's checkout (<root>/src/<package>), not merely one that
+    # an installed copy happens to lie in, such as a user project with a .venv
+    if root is None or (root / "src" / here.name).resolve() != here:
         return "unknown", None
 
     def git(*args):

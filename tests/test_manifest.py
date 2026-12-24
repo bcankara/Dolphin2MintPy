@@ -171,6 +171,17 @@ class TestEnvironment:
 
         assert git_state(tmp_path) == ("unknown", None)
 
+    def test_installed_package_inside_a_user_repository_is_unknown(self, tmp_path):
+        from dolphin2mintpy.manifest import git_state
+
+        repo, _pkg, git = self._repo(tmp_path)
+        installed = repo / ".venv" / "lib" / "site-packages" / "dolphin2mintpy"
+        installed.mkdir(parents=True)
+        (repo / ".gitignore").write_text(".venv/\n")
+        git("add", ".gitignore")
+        git("commit", "-q", "-m", "ignore", "--no-gpg-sign")
+        assert git_state(installed) == ("unknown", None)
+
     def test_missing_package_version_is_none(self):
         from dolphin2mintpy.manifest import _module_version
 
