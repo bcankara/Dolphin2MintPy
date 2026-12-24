@@ -376,7 +376,7 @@ def build_settings(dolphin_dir, out_dir=None, *, source: str | None = None) -> t
         )
     suggestions = pre["suggestions"]
     if chosen != pre["source"]:
-        suggestions = suggest_fields(chosen, cfg["cslc_file_list"])
+        suggestions = suggest_fields(chosen, cfg["cslc_file_list"], work)
     work_abs = work.resolve()
     settings = {
         "dolphin_dir": str(work_abs),

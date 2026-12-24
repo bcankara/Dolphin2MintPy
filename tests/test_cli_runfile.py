@@ -320,3 +320,29 @@ def test_validate_run_file_keeps_the_zeroed_mode_recorded_by_load(geo, tmp_path,
     assert json.loads(report.read_text())["summary"]["n_fail"] == 0
     # an option on the command line still decides
     assert run(["validate", str(run_file), "--prefer-zeroed"]) == 1
+
+
+@pytest.mark.parametrize("relative_to", ["work_dir", "cwd"])
+def test_init_writes_absolute_paths_for_relative_cslc_entries(
+    geo, tmp_path, monkeypatch, relative_to
+):
+    import os
+    import shutil
+
+    import yaml
+
+    work, cwd = tmp_path / "dolphin", tmp_path / "a" / "b"
+    shutil.copytree(geo["syn"].work_dir, work)
+    cwd.mkdir(parents=True)
+    base = work if relative_to == "work_dir" else cwd
+    config = work / "dolphin_config.yaml"
+    cfg = yaml.safe_load(config.read_text())
+    cfg["cslc_file_list"] = [os.path.relpath(f, base) for f in cfg["cslc_file_list"]]
+    config.write_text(yaml.safe_dump(cfg))
+    monkeypatch.chdir(cwd)
+
+    run_file = tmp_path / "runs" / "deep" / "run.yaml"
+    main(["init", "--dolphin-dir", str(work), "--out", str(run_file)])
+    written = yaml.safe_load(run_file.read_text())["opera"]
+    assert written["cslc_dir"] == str(geo["op"].cslc_dir.resolve())
+    assert written["static"] == str(geo["op"].static_file.resolve())

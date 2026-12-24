@@ -14,6 +14,7 @@ the fields). Nothing here writes a file or runs a conversion:
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from dolphin2mintpy.dolphin_io import find_products, grid_info, read_dolphin_config
@@ -131,15 +132,27 @@ def isce_defaults(isce_dir) -> dict[str, str]:
     return out
 
 
-def suggest_fields(source: str, cslc_file_list: list[str]) -> dict[str, str]:
-    """Propose field values from the ``cslc_file_list`` paths (existing paths only).
+def _absolute(entry, work_dir) -> Path:
+    """An entry of ``cslc_file_list`` as an absolute path.
+
+    A relative entry is taken from the Dolphin work directory if the file is there, otherwise
+    from the current directory.
+    """
+    path = Path(entry).expanduser()
+    if not path.is_absolute() and work_dir is not None and (Path(work_dir) / path).exists():
+        path = Path(work_dir) / path
+    return Path(os.path.abspath(path))
+
+
+def suggest_fields(source: str, cslc_file_list: list[str], work_dir=None) -> dict[str, str]:
+    """Propose field values from the ``cslc_file_list`` paths (existing paths only, absolute).
 
     ISCE2: ``<isce>/merged/SLC/<date>/<date>.slc.full.vrt`` gives ``isce_dir`` and, when
     present, the default geometry, baseline and reference XML. OPERA: the common parent of
     the ``.h5`` files is ``cslc_dir``; a single ``*static*.h5`` next to it is ``static``.
     The DEM cannot be inferred and is never suggested.
     """
-    files = [Path(f) for f in cslc_file_list]
+    files = [_absolute(f, work_dir) for f in cslc_file_list]
     out: dict[str, str] = {}
     if source == ISCE2:
         roots = {
@@ -299,7 +312,7 @@ def preflight(dolphin_dir, zeroed: str = "auto") -> dict:
 
     source, reason = detect_source(cfg)
     result["source"], result["source_reason"] = source, reason
-    result["suggestions"] = suggest_fields(source, cfg["cslc_file_list"]) if source else {}
+    result["suggestions"] = suggest_fields(source, cfg["cslc_file_list"], work) if source else {}
     result["expected"] = expected_fields(source, cfg["cslc_file_list"]) if source else {}
     sy, sx = cfg["strides"]
     rows = [("Strides (y, x)", f"{sy}, {sx}")]
