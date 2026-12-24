@@ -346,3 +346,49 @@ def test_init_writes_absolute_paths_for_relative_cslc_entries(
     written = yaml.safe_load(run_file.read_text())["opera"]
     assert written["cslc_dir"] == str(geo["op"].cslc_dir.resolve())
     assert written["static"] == str(geo["op"].static_file.resolve())
+
+
+# the signal is sent from inside the load, while the staging directory holds the stack
+_SIGNAL_DURING_LOAD = """
+import os, signal, sys, time
+from dolphin2mintpy import cli, loader
+signum = getattr(signal, sys.argv[1])
+if sys.argv[2] == "ignored":
+    signal.signal(signum, signal.SIG_IGN)
+before = signal.getsignal(signum)
+write = loader.write_geometry
+def interrupted(*args, **kwargs):
+    os.kill(os.getpid(), signum)
+    time.sleep(0.2)
+    return write(*args, **kwargs)
+loader.write_geometry = interrupted
+try:
+    cli.main(sys.argv[3:])
+finally:
+    print("restored", signal.getsignal(signum) == before)
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+@pytest.mark.parametrize(
+    "name, state", [("SIGTERM", "default"), ("SIGHUP", "default"), ("SIGHUP", "ignored")]
+)
+def test_load_cleans_up_on_termination_signals(geo, tmp_path, name, state):
+    out = tmp_path / "mp"
+    argv = ["load", "--dolphin-dir", str(geo["syn"].work_dir), "--source", "opera", "--cslc-dir",
+            str(geo["op"].cslc_dir), "--static", str(geo["op"].static_file), "--dem",
+            str(geo["dem"]), "--dem-datum", "ellipsoid", "--out", str(out)]  # fmt: skip
+    proc = subprocess.run(
+        [sys.executable, "-c", _SIGNAL_DURING_LOAD, name, state, *argv],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert "restored True" in proc.stdout, proc.stderr
+    if state == "ignored":  # nohup
+        assert proc.returncode == 0, proc.stderr
+        assert (out / "inputs" / "ifgramStack.h5").is_file()
+    else:
+        assert proc.returncode == 130, proc.stderr
+        assert "Interrupted." in proc.stderr
+        assert list(out.iterdir()) == []

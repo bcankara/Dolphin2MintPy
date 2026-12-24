@@ -16,13 +16,17 @@ Subcommands:
   - info          : summarise a Dolphin work directory
 
 Exit status: 0 success; 1 ``validate`` reported a FAIL; 2 user or input error (a message; with
-``--debug`` also the traceback); 3 outputs exist and ``--overwrite`` is needed; 130 interrupted.
+``--debug`` also the traceback); 3 outputs exist and ``--overwrite`` is needed; 130 interrupted
+(Ctrl-C; during ``load`` also SIGTERM and SIGHUP).
 """
 
 import argparse
+import contextlib
 import logging
 import math
+import signal
 import sys
+import threading
 import traceback
 from pathlib import Path
 
@@ -380,6 +384,34 @@ def main(args=None):
     _run(commands[parsed.command], parsed)
 
 
+@contextlib.contextmanager
+def _signals_as_interrupt():
+    """Treat SIGTERM and SIGHUP like Ctrl-C inside the block, so that the clean-up runs.
+
+    Handlers can only be set in the main thread. SIGHUP does not exist on Windows, and an
+    ignored SIGHUP (``nohup``) stays ignored. The previous handlers are restored.
+    """
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    signums = [signal.SIGTERM]
+    hup = getattr(signal, "SIGHUP", None)
+    if hup is not None and signal.getsignal(hup) != signal.SIG_IGN:
+        signums.append(hup)
+
+    def interrupt(signum, frame):
+        for s in signums:  # a second signal must not stop the clean-up
+            signal.signal(s, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    previous = {s: signal.signal(s, interrupt) for s in signums}
+    try:
+        yield
+    finally:
+        for s, handler in previous.items():  # None: a handler that was not set from Python
+            signal.signal(s, signal.SIG_DFL if handler is None else handler)
+
+
 def _fail(message, code=EXIT_USER_ERROR):
     print(f"ERROR: {message}", file=sys.stderr)
     sys.exit(code)
@@ -509,7 +541,8 @@ def _cmd_load(args):
     kwargs = runconfig.load_kwargs(settings)
     out = kwargs.pop("out_dir")
     dolphin_dir, source = kwargs.pop("dolphin_dir"), kwargs.pop("source")
-    res = load(dolphin_dir, source, out, **kwargs)
+    with _signals_as_interrupt():
+        res = load(dolphin_dir, source, out, **kwargs)
 
     print(f"\nWrote {res['stack']}")
     print(f"Wrote {res['geometry']}")
