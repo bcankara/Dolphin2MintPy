@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import tempfile
 
 import h5py
 import numpy as np
@@ -376,6 +377,44 @@ def test_failed_commit_restores_previous_outputs(radar, tmp_path, monkeypatch):
         load_radar(radar, out, overwrite=True)
     monkeypatch.undo()
     assert _tree_bytes(out) == before
+
+
+@pytest.fixture
+def other_fs(tmp_path):
+    """A directory on another filesystem than ``tmp_path``."""
+    shm = "/dev/shm"
+    if not os.path.isdir(shm) or os.stat(shm).st_dev == os.stat(tmp_path).st_dev:
+        pytest.skip("no second filesystem")
+    path = tempfile.mkdtemp(prefix="d2m_test_", dir=shm)
+    yield path
+    shutil.rmtree(path, ignore_errors=True)
+
+
+def test_inputs_linked_to_another_filesystem(radar, tmp_path, other_fs, monkeypatch):
+    out = tmp_path / "m"
+    out.mkdir()
+    os.symlink(other_fs, out / "inputs")
+    load_radar(radar, out)
+    load_radar(radar, out, overwrite=True, ncorrlooks=7.5)
+    names = ["geometryRadar.h5", "ifgramStack.h5"]
+    assert sorted(os.listdir(other_fs)) == names
+    assert sorted(os.listdir(out)) == ["inputs", "metadata_manifest.json"]
+
+    before = _tree_bytes(other_fs), _tree_bytes(out)
+    real_replace = os.replace
+
+    def flaky(src, dst):
+        if str(dst).endswith("metadata_manifest.json") and "backup" not in str(src):
+            raise OSError("cannot replace manifest")
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(loader.os, "replace", flaky)
+    with pytest.raises(OSError, match="cannot replace manifest"):
+        load_radar(radar, out, overwrite=True)
+    monkeypatch.undo()
+    assert (_tree_bytes(other_fs), _tree_bytes(out)) == before
+    assert sorted(os.listdir(other_fs)) == names
+    assert sorted(os.listdir(out)) == ["inputs", "metadata_manifest.json"]
 
 
 def test_successful_overwrite_replaces_and_leaves_no_staging(radar, tmp_path):

@@ -60,22 +60,25 @@ def _check_hdf5(path, option: str) -> None:
         raise ValueError(f"{option} {p} is not a readable HDF5 file ({exc})") from exc
 
 
-def _commit(stage: Path, out_dir: Path, geom_name: str) -> None:
-    """Move the staged outputs into ``out_dir``; restore the previous ones on failure."""
+def _commit(stage: Path, h5_stage: Path, out_dir: Path, geom_name: str) -> None:
+    """Move the staged outputs into ``out_dir``; restore the previous ones on failure.
+
+    ``h5_stage`` is on the filesystem of ``inputs/`` and ``stage`` on that of ``out_dir``, so
+    every move, backups included, is a rename.
+    """
     new = [
-        (stage / "inputs" / STACK_NAME, out_dir / "inputs" / STACK_NAME),
-        (stage / "inputs" / geom_name, out_dir / "inputs" / geom_name),
+        (h5_stage / STACK_NAME, out_dir / "inputs" / STACK_NAME),
+        (h5_stage / geom_name, out_dir / "inputs" / geom_name),
         (stage / MANIFEST_NAME, out_dir / MANIFEST_NAME),
     ]
-    backup = stage / "backup"
     # every earlier output goes, including the geometry file of the other type
     old = _existing_outputs(out_dir)
     moved, placed = [], []
     try:
         (out_dir / "inputs").mkdir(exist_ok=True)
         for p in old:
-            dest = backup / p.relative_to(out_dir)
-            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest = (stage if p.parent == out_dir else h5_stage) / "backup" / p.name
+            dest.parent.mkdir(exist_ok=True)
             os.replace(p, dest)
             moved.append((p, dest))
         for src, dst in new:
@@ -280,15 +283,20 @@ def load(
     # Everything is written to a staging directory next to the outputs and moved into place
     # only after all files exist, so a failed load leaves earlier outputs untouched.
     stage = Path(tempfile.mkdtemp(prefix=".d2m_stage_", dir=out_dir))
+    h5_stage = stage / "inputs"
     try:
-        (stage / "inputs").mkdir()
+        # an existing inputs/ may be a link or a mount to another filesystem: stage inside it
+        if inputs.is_dir():
+            h5_stage = Path(tempfile.mkdtemp(prefix=".d2m_stage_", dir=inputs))
+        else:
+            h5_stage.mkdir()
         counters = write_ifgram_stack(
-            stage / "inputs" / STACK_NAME, products, rec, bperp=bperp, block_rows=block_rows
+            h5_stage / STACK_NAME, products, rec, bperp=bperp, block_rows=block_rows
         )
         with contextlib.redirect_stdout(io.StringIO()) as mintpy_out:
-            write_geometry(stage / "inputs" / geom_name, geom, rec)
+            write_geometry(h5_stage / geom_name, geom, rec)
         for line in mintpy_out.getvalue().splitlines():
-            logger.debug("MintPy: %s", line.replace(str(stage), str(out_dir)))
+            logger.debug("MintPy: %s", line.replace(str(h5_stage), str(inputs)))
         rec.extras["nodata_counters"] = counters
         rec.extras["environment"] = collect_environment()
         rec.extras["acquisition"] = build_acquisition(rec, products, cfg, source)
@@ -310,8 +318,9 @@ def load(
             "geometry": str((inputs / geom_name).resolve()),
         }
         rec.to_json(stage / MANIFEST_NAME)
-        _commit(stage, out_dir, geom_name)
+        _commit(stage, h5_stage, out_dir, geom_name)
     finally:
+        shutil.rmtree(h5_stage, ignore_errors=True)
         shutil.rmtree(stage, ignore_errors=True)
     manifest = out_dir / MANIFEST_NAME
     geom_path = inputs / geom_name
