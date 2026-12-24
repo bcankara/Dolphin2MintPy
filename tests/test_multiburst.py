@@ -216,3 +216,15 @@ def test_covered_range():
     assert ob._covered(-27, 3, 20, 33) == (9, 20)
     assert ob._covered(0, 3, 20, 36) == (0, 12)
     assert ob._covered(-100, 3, 20, 10) == (20, 20)
+
+
+def test_suggestions_offer_the_static_directory(case, tmp_path):
+    from dolphin2mintpy import detect
+
+    root = tmp_path / "in"
+    cdir = shutil.copytree(case["cslc"], root / "cslc")
+    sdir = shutil.copytree(case["static"], root / "static")
+    out = detect.suggest_fields("opera", [str(p) for p in sorted(cdir.glob("*.h5"))])
+    assert out == {"cslc_dir": str(cdir), "static": str(sdir)}
+    assert detect.check_path("static", str(sdir)).level == detect.OK
+    assert detect.check_path("static", str(cdir)).level == detect.ERROR

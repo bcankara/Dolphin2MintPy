@@ -707,6 +707,8 @@ class Dolphin2MintPyApp(App):
             found = detect.candidates(name, ctx)
             if len(found) == 1:
                 self._put(name, found[0])
+            elif name == "static" and len({str(Path(p).parent) for p in found}) == 1:
+                self._put(name, str(Path(found[0]).parent))  # several bursts: the folder
 
     def _field_message(self, name: str, chk) -> str:
         """Text for a field that is not usable; an empty field says what the run expected."""

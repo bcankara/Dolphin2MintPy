@@ -320,7 +320,7 @@ def render_run_file(settings: dict, *, detected: dict | None = None) -> str:
             "opera:",
             "  # Directory with the OPERA CSLC-S1 .h5 files.",
             _line("cslc_dir", s.get("cslc_dir"), indent=2),
-            "  # OPERA CSLC-S1-STATIC .h5 file.",
+            "  # OPERA CSLC-S1-STATIC .h5 file, or a directory with one per burst.",
             _line("static", s.get("static"), indent=2),
             "  # DEM raster (height layer). Not stored by Dolphin; give it explicitly.",
             _line("dem", s.get("dem"), indent=2),

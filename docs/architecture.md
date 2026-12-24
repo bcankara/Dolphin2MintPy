@@ -63,8 +63,12 @@ All modules are in `src/dolphin2mintpy/`.
 - **Provenance for every attribute.** Each attribute has a source label and a detail text, and
   `fallback` values produce a warning. See [metadata_sources.md](metadata_sources.md).
 - **Input directories are never written.** The output must be separate from all inputs.
-- **Unsupported input is refused, not approximated.** Multi-burst OPERA stacks and radar Dolphin
-  outputs cropped with `bounds` stop with an error message.
+- **Unsupported input is refused, not approximated.** Radar Dolphin outputs cropped with `bounds`
+  stop with an error message. Input that is implemented but not yet tested on enough real data, such
+  as OPERA runs over several bursts, needs `--allow-untested`.
+- **Several OPERA bursts.** `sources/opera_bursts.py` pairs every burst with its STATIC file and pastes
+  the layers in the order Dolphin pastes the interferograms; `independent_bursts.py` does it
+  again for `validate`, by coordinates and without importing the loader.
 
 ## Exit status
 
