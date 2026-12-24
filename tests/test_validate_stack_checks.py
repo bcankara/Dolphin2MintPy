@@ -1,0 +1,126 @@
+"""``network.pairs_complete``."""
+
+import shutil
+
+import pytest
+import yaml
+from test_validate import build_mintpy_dir
+
+pytest.importorskip("rasterio")
+pytest.importorskip("mintpy")
+
+from dolphin2mintpy import stack_checks  # noqa: E402
+from dolphin2mintpy import validate as val  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def clean(tmp_path_factory):
+    return build_mintpy_dir(tmp_path_factory.mktemp("stack_checks"), "radar")
+
+
+def _by_name(rep):
+    return {c["name"]: c for c in rep["checks"]}
+
+
+def _with_config(syn, tmp_path, **sections):
+    """A copy of the Dolphin directory whose config has these sections."""
+    d = tmp_path / "dolphin"
+    shutil.copytree(syn.work_dir, d)
+    cfg = yaml.safe_load((d / "dolphin_config.yaml").read_text())
+    cfg.update(sections)
+    (d / "dolphin_config.yaml").write_text(yaml.safe_dump(cfg))
+    return d
+
+
+def _pairs_check(syn, work, dolphin_dir):
+    return _by_name(val.validate(dolphin_dir, work))["network.pairs_complete"]
+
+
+# --------------------------------------------------------------------- network.pairs_complete
+def test_pairs_complete_passes_on_the_configured_network(clean, tmp_path):
+    syn, work = clean
+    d = _with_config(syn, tmp_path, interferogram_network={"max_bandwidth": 2})
+    c = _pairs_check(syn, work, d)
+    assert c["status"] == "PASS", c
+    assert c["measured"]["expected_pairs"] == len(syn.date12) and c["detail"] == ""
+
+
+def test_pairs_complete_warns_on_a_pair_missing_from_the_stack(clean, tmp_path):
+    syn, work = clean
+    d = _with_config(syn, tmp_path, interferogram_network={"max_bandwidth": 3})
+    c = _pairs_check(syn, work, d)
+    wanted = [f"{syn.dates[0]}_{syn.dates[3]}", f"{syn.dates[1]}_{syn.dates[4]}"]
+    assert c["status"] == "WARN" and c["measured"]["missing"] == wanted, c
+    assert wanted[0] in c["detail"]
+
+
+def test_pairs_complete_names_extra_pairs_without_warning(clean, tmp_path):
+    syn, work = clean
+    d = _with_config(syn, tmp_path, interferogram_network={"max_bandwidth": 1})
+    c = _pairs_check(syn, work, d)
+    assert c["status"] == "PASS" and "INFO: 3 pair(s)" in c["detail"], c
+
+
+@pytest.mark.parametrize(
+    ("sections", "why"),
+    [
+        ({}, "no interferogram_network"),
+        (
+            {"interferogram_network": {"max_bandwidth": 2}, "cslc_file_list": []},
+            "no cslc_file_list",
+        ),
+        (
+            {
+                "interferogram_network": {"max_bandwidth": 2},
+                "cslc_file_list": ["compressed_20240101_20240108_20240120.tif"],
+            },
+            "compressed",
+        ),
+        (
+            {"interferogram_network": {"max_bandwidth": 2}, "cslc_file_list": ["a.slc.vrt"]},
+            "no readable date",
+        ),
+        ({"interferogram_network": {"reference_idx": 99}}, "outside"),
+    ],
+)
+def test_pairs_complete_is_na_when_the_list_cannot_be_derived(clean, tmp_path, sections, why):
+    syn, work = clean
+    c = _pairs_check(syn, work, _with_config(syn, tmp_path, **sections))
+    assert c["status"] == "N/A" and why in c["detail"], c
+
+
+DATES = ["20240101", "20240113", "20240125", "20240218"]
+
+
+def _expected(tmp_path, net, files):
+    (tmp_path / "dolphin_config.yaml").write_text(yaml.safe_dump({"interferogram_network": net}))
+    return stack_checks._expected_pairs(tmp_path, files)
+
+
+def _idx(*pairs):
+    return {f"{DATES[i]}_{DATES[j]}" for i, j in pairs}
+
+
+@pytest.mark.parametrize(
+    ("net", "pairs"),
+    [
+        ({"max_bandwidth": 1}, [(0, 1), (1, 2), (2, 3)]),
+        ({"max_temporal_baseline": 24}, [(0, 1), (0, 2), (1, 2), (2, 3)]),
+        ({"reference_idx": 1}, [(0, 1), (1, 2), (1, 3)]),
+        ({"reference_idx": -1}, [(0, 3), (1, 3), (2, 3)]),
+        ({"indexes": [[0, -1]]}, [(0, 3)]),
+        ({"indexes": [[0, 3]], "max_bandwidth": 1}, [(0, 1), (1, 2), (2, 3), (0, 3)]),
+        ({"max_bandwidth": None}, [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]),
+    ],
+)
+def test_the_network_options_add_up(tmp_path, net, pairs):
+    files = [f"/slc/{d}.slc.full.vrt" for d in DATES]
+    assert _expected(tmp_path, net, files) == _idx(*pairs)
+
+
+def test_bursts_are_grouped_and_the_first_date_of_a_name_counts(tmp_path):
+    name = "OPERA_L2_CSLC-S1_T137-{}-IW2_{}T015935Z_20250101T000000Z_S1A_VV_v1.1.h5"
+    files = [name.format("292329", d) for d in DATES]
+    files += [name.format("292330", d) for d in DATES if d != DATES[1]]
+    got = _expected(tmp_path, {"max_bandwidth": 1}, files)
+    assert got == _idx((0, 1), (1, 2), (2, 3), (0, 2))

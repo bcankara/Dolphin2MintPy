@@ -56,6 +56,7 @@ from dolphin2mintpy.geometry import (  # noqa: F401 - re-exported for callers of
     is_sentinel1,
 )
 from dolphin2mintpy.independent_mintpy_keys import MINTPY_CONSUMED_ATTRS, is_consumed
+from dolphin2mintpy.stack_checks import pairs_complete
 
 logger = logging.getLogger(__name__)
 
@@ -2818,6 +2819,11 @@ def _check_unw0_cc_positive(ctx, accs) -> dict:
     )
 
 
+def _check_pairs_complete(ctx) -> dict:
+    files = ctx.cfg.get("cslc_file_list") or []
+    return _rec("network.pairs_complete", *pairs_complete(ctx.dolphin_dir, files, ctx.date_pairs))
+
+
 # --------------------------------------------------------------------------------------
 # driver
 # --------------------------------------------------------------------------------------
@@ -3003,6 +3009,7 @@ def validate(
     checks += _safe("meta.unrecorded_attributes", _check_unrecorded_attributes, ctx)
     checks += _safe("geometry.nan_on_valid_phase", _check_geometry_nan, ctx, accs)
     checks += _safe("mintpy.check_loaded_dataset", _check_loaded_dataset, ctx)
+    checks += _safe("network.pairs_complete", _check_pairs_complete, ctx)
     return _finish(info, checks, report_path, strict)
 
 

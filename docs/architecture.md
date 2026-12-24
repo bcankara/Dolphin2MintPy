@@ -31,6 +31,7 @@ All modules are in `src/dolphin2mintpy/`.
 | `orbit.py` | Orbit geometry from state vectors: Hermite interpolation, zero-Doppler time, heading, Bperp (ISCE2 sign convention). Pure numpy. |
 | `writer.py` | Writes the stack and geometry HDF5 files with MintPy's layout helper; raster values are copied in row blocks, only the nodata mapping is applied. |
 | `manifest.py` | `MetaRecorder` (value, source, detail per attribute), environment and acquisition sections, JSON output. |
+| `stack_checks.py` | Checks of the stack as a whole, for `validate` only; imports nothing from the loader. |
 | `validate.py` | Compares the written stack with the Dolphin rasters and re-reads the geometry from its source; returns a report with PASS, WARN, FAIL, INFO and N/A records (`N/A`: the check does not apply to the stack; counted apart, never a PASS). |
 | `config.py` | Writes a `smallbaselineApp.cfg` for the pre-built inputs. |
 | `constants.py` | Constants. |
