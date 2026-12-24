@@ -71,7 +71,7 @@ All modules are in `src/dolphin2mintpy/`.
 | Code | Meaning |
 |---|---|
 | 0 | success |
-| 1 | `validate` reported at least one FAIL |
+| 1 | `validate` reported at least one FAIL (with `--strict`: or WARN) |
 | 2 | user or input error (message only; `--debug` shows the traceback) |
 | 3 | outputs exist; use `--overwrite` |
 

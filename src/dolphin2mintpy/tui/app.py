@@ -120,6 +120,7 @@ class Dolphin2MintPyApp(App):
         self.zeroed = "auto"
         self.dem_georef_fix = True  # not a screen option; kept from a run file that sets it
         self.sample_pairs = None  # not a screen option; kept from a run file that sets it
+        self.strict = None  # likewise
         self._auto: dict[str, str] = {}
         self._filled_for: tuple | None = None
         self._out_for: str | None = None
@@ -854,6 +855,8 @@ class Dolphin2MintPyApp(App):
                 s["dem_georef_fix"] = False
         if self.sample_pairs is not None:
             s["sample_pairs"] = self.sample_pairs
+        if self.strict is not None:
+            s["strict"] = self.strict
         ncorr = self._input("ncorr").strip()
         if ncorr and not model.number_problem(ncorr):
             s["ncorrlooks"] = float(ncorr)
@@ -1064,6 +1067,7 @@ class Dolphin2MintPyApp(App):
                 sample_pairs=settings.get("sample_pairs"),
                 zeroed=settings.get("zeroed"),
                 progress=show,
+                strict=bool(settings.get("strict")),
             )
         except Exception as exc:  # noqa: BLE001 - shown as a message
             outcome["error"] = exception_message(exc)
@@ -1392,6 +1396,7 @@ class Dolphin2MintPyApp(App):
             return
         self._go(4)
         self.sample_pairs = settings.get("sample_pairs")
+        self.strict = settings.get("strict")
         zeroed = settings.get("zeroed")
         if zeroed in ("auto", "prefer", "ignore"):
             self.zeroed = zeroed

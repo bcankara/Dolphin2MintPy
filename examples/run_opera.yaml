@@ -36,3 +36,5 @@ opera:
 validate:
   # Run the pixel checks on N evenly spaced pairs only (unset: all pairs).
   # sample_pairs:  (unset: all pairs)
+  # Exit with status 1 also when a check is WARN (unset: only on FAIL).
+  # strict:  (unset: false)

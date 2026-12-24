@@ -24,7 +24,10 @@ opera:                   # the section of the chosen source (isce2: isce_dir, me
 
 validate:
   # sample_pairs:        (unset: all pairs)
+  # strict:              (unset: false)
 ```
+
+`validate` exits with status 1 when a check is `FAIL`. With `--strict` (run file key `strict: true`) it does so also when a check is `WARN`, for use in scripts and batch jobs; the JSON summary then holds `strict: true`, and the text report says when warnings alone gave the status. `--no-strict` overrides the run file.
 
 `examples/run_opera.yaml` and `examples/run_isce2.yaml` are complete examples.
 
