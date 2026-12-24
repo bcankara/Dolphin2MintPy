@@ -253,7 +253,11 @@ exit status: 0 ok, 1 validate FAIL, 2 input error, 3 outputs exist (use --overwr
     )
     g = p.add_argument_group("opera source")
     g.add_argument("--cslc-dir", default=None, help="Directory with the OPERA CSLC-S1 .h5 files.")
-    g.add_argument("--static", default=None, help="OPERA CSLC-S1-STATIC .h5 file.")
+    g.add_argument(
+        "--static",
+        default=None,
+        help="OPERA CSLC-S1-STATIC .h5 file, or a directory with one per burst.",
+    )
     g.add_argument("--dem", default=None, help="DEM raster (height layer).")
     g.add_argument(
         "--dem-datum",

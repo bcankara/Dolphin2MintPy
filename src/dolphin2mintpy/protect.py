@@ -42,7 +42,9 @@ def split_inputs(inputs: dict) -> tuple[list, list]:
     for opt, value in inputs.items():
         if value is None:
             continue
-        (files if opt in FILE_OPTIONS else dirs).append((opt, value))
+        # --static also takes a directory (one STATIC file per burst)
+        is_file = opt in FILE_OPTIONS and not (opt == "--static" and resolve(value).is_dir())
+        (files if is_file else dirs).append((opt, value))
     return dirs, files
 
 

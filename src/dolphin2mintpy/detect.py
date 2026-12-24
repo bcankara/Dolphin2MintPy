@@ -49,7 +49,7 @@ FIELDS: dict[str, tuple[str, str, bool, str]] = {
     "baseline_dir": ("Baseline directory", "dir", False, ISCE2),
     "src_offset": ("Crop offset x0,y0", "offset", False, ISCE2),
     "cslc_dir": ("CSLC-S1 directory", "dir", True, OPERA),
-    "static": ("CSLC-S1-STATIC file", "file", True, OPERA),
+    "static": ("CSLC-S1-STATIC file or folder", "file", True, OPERA),
     "dem": ("DEM raster", "file", True, OPERA),
 }
 
@@ -136,8 +136,8 @@ def suggest_fields(source: str, cslc_file_list: list[str]) -> dict[str, str]:
 
     ISCE2: ``<isce>/merged/SLC/<date>/<date>.slc.full.vrt`` gives ``isce_dir`` and, when
     present, the default geometry, baseline and reference XML. OPERA: the common parent of
-    the ``.h5`` files is ``cslc_dir``; a single ``*static*.h5`` next to it is ``static``.
-    The DEM cannot be inferred and is never suggested.
+    the ``.h5`` files is ``cslc_dir``; a single ``*static*.h5`` next to it is ``static``, or the
+    directory that holds several. The DEM cannot be inferred and is never suggested.
     """
     files = [Path(f) for f in cslc_file_list]
     out: dict[str, str] = {}
@@ -158,9 +158,10 @@ def suggest_fields(source: str, cslc_file_list: list[str]) -> dict[str, str]:
             out["cslc_dir"] = str(cslc_dir)
             for where in (cslc_dir, cslc_dir.parent / "static", cslc_dir / "static"):
                 if where.is_dir():
-                    found = _single(p for p in where.glob("*.h5") if "static" in p.name.lower())
-                    if found is not None:
-                        out["static"] = str(found)
+                    found = [p for p in where.glob("*.h5") if "static" in p.name.lower()]
+                    if found:
+                        # several bursts: the directory with one STATIC file per burst
+                        out["static"] = str(found[0] if len(found) == 1 else where)
                         break
     return out
 
@@ -376,6 +377,11 @@ def check_path(name: str, value: str) -> FieldCheck:
         if name == "geom_dir" and not any(path.glob("hgt.rdr*")):
             return FieldCheck(WARN, "No hgt.rdr* file found")
         return FieldCheck(OK)
+    if name == "static" and path.is_dir():
+        # one STATIC file per burst
+        if any("static" in p.name.lower() for p in path.glob("*.h5")):
+            return FieldCheck(OK)
+        return FieldCheck(ERROR, "No *STATIC*.h5 file in this directory")
     if not path.is_file():
         return FieldCheck(ERROR, "File not found")
     if name == "meta_file":

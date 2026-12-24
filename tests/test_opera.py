@@ -549,13 +549,13 @@ class TestCropAndErrors:
                 dio.find_products(case["syn"].work_dir), cdir, case["op"].static_file, case["dem"]
             )
 
-    def test_multi_burst_rejected(self, case, tmp_path):
+    def test_burst_id_change_between_dates_rejected(self, case, tmp_path):
         cdir = tmp_path / "cslc"
         shutil.copytree(case["op"].cslc_dir, cdir)
         with h5py.File(sorted(cdir.glob("*.h5"))[1], "r+") as f:
             del f["identification/burst_id"]
             f["identification/burst_id"] = np.bytes_("t137_292330_iw2")
-        with pytest.raises(ValueError, match="multi-burst"):
+        with pytest.raises(ValueError, match="burst differs between dates"):
             opera.build_opera(
                 dio.find_products(case["syn"].work_dir), cdir, case["op"].static_file, case["dem"]
             )
@@ -749,25 +749,30 @@ class TestPartialDem:
         assert np.isfinite(geom["slantRangeDistance"]).all()
 
 
-class TestMultiBurstMessage:
-    def test_two_bursts_for_one_date_by_file_name(self, case, tmp_path):
+class TestIncompleteBursts:
+    def test_second_burst_on_one_date_only(self, case, tmp_path):
         cdir = tmp_path / "cslc"
         shutil.copytree(case["op"].cslc_dir, cdir)
+        work = shutil.copytree(case["syn"].work_dir, tmp_path / "dolphin")
         first = sorted(cdir.glob("*.h5"))[0]
         other = first.with_name(first.name.replace("T137-292329-IW2", "T137-292330-IW2"))
         shutil.copy(first, other)
-        with pytest.raises(ValueError, match="different bursts.*not supported"):
-            opera.build_opera(
-                dio.find_products(case["syn"].work_dir), cdir, case["op"].static_file, case["dem"]
-            )
+        args = (cdir, case["op"].static_file, case["dem"])
+        # Dolphin's file list does not name the second burst: it is not part of the run
+        rec, _, _ = opera.build_opera(dio.find_products(work), *args)
+        assert "bursts" not in rec.extras["opera"]
+        cfg = work / "dolphin_config.yaml"
+        cfg.write_text(cfg.read_text().replace(first.name, f"{first.name}\n- /x/{other.name}"))
+        with pytest.raises(FileNotFoundError, match="No CSLC file of burst t137_292330_iw2"):
+            opera.build_opera(dio.find_products(work), *args)
 
-    def test_message_names_the_limitation(self, case, tmp_path):
+    def test_message_names_the_rule(self, case, tmp_path):
         cdir = tmp_path / "cslc"
         shutil.copytree(case["op"].cslc_dir, cdir)
         with h5py.File(sorted(cdir.glob("*.h5"))[1], "r+") as f:
             del f["identification/burst_id"]
             f["identification/burst_id"] = np.bytes_("t137_292330_iw2")
-        with pytest.raises(ValueError, match="one burst at a time"):
+        with pytest.raises(ValueError, match="same burst id"):
             opera.build_opera(
                 dio.find_products(case["syn"].work_dir), cdir, case["op"].static_file, case["dem"]
             )

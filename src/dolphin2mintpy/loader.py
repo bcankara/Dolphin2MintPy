@@ -127,7 +127,8 @@ def load(
         ``isce_dir`` is required.
     cslc_dir, static_file, dem_file, dem_datum
         ``opera`` source options, see :func:`dolphin2mintpy.sources.opera.build_opera`.
-        ``cslc_dir``, ``static_file`` and ``dem_file`` are required.
+        ``cslc_dir``, ``static_file`` and ``dem_file`` are required. For a run over several
+        bursts ``static_file`` is a directory with one STATIC file per burst.
     allow_partial_dem : bool
         ``opera`` only: accept a DEM that leaves more than 5 % of the valid grid without
         height (passed to the source module only when True).
@@ -238,8 +239,10 @@ def load(
         )
     else:
         from dolphin2mintpy.sources.opera import build_opera
+        from dolphin2mintpy.sources.opera_bursts import static_files
 
-        _check_hdf5(static_file, "--static")
+        for path in static_files(static_file):
+            _check_hdf5(path, "--static")
         opera_kw = {"allow_partial_dem": True} if allow_partial_dem else {}
         if not dem_georef_fix:
             opera_kw["dem_georef_fix"] = False
