@@ -176,7 +176,7 @@ def test_validate_takes_dirs_from_the_run_file(tmp_path):
     with patch("dolphin2mintpy.validate.validate", return_value=report) as m:
         assert run(["validate", str(run_file), "--sample-pairs", "2"]) == 0
     assert m.call_args.args == (str(d), str(o))
-    assert m.call_args.kwargs["zeroed"] == "prefer"
+    assert m.call_args.kwargs["zeroed"] is None  # the mode recorded in the manifest, not the file
     assert m.call_args.kwargs["sample_pairs"] == 2
 
 
@@ -290,3 +290,33 @@ def test_tilde_in_library_arguments_is_checked_against_the_inputs(geo, tmp_path,
     path = runconfig.write_run_file("~/w.yaml", {"source": "opera"})
     assert path == tmp_path / "home" / "w.yaml"
     assert sorted(p.name for p in tmp_path.iterdir()) == ["home"]
+
+
+def test_validate_run_file_keeps_the_zeroed_mode_recorded_by_load(geo, tmp_path, capsys):
+    import shutil
+
+    import rasterio
+
+    work, out = tmp_path / "dolphin", tmp_path / "mp"
+    shutil.copytree(geo["syn"].work_dir, work)
+    for pair in geo["syn"].date12:  # a newer zeroed set with another mask
+        for suffix, value in ((".unw", 0), (".unw.conncomp", 65535)):
+            dst = work / "unwrapped" / f"{pair}{suffix}.zeroed.tif"
+            shutil.copy(work / "unwrapped" / f"{pair}{suffix}.tif", dst)
+            with rasterio.open(dst, "r+") as ds:
+                data = ds.read(1)
+                data[:4, :8] = value
+                ds.write(data, 1)
+    run_file = tmp_path / "run.yaml"
+    runconfig.write_run_file(
+        run_file,
+        {"dolphin_dir": str(work), "source": "opera", "out": str(out), "zeroed": "auto",
+         "cslc_dir": str(geo["op"].cslc_dir), "static": str(geo["op"].static_file),
+         "dem": str(geo["dem"]), "dem_datum": "ellipsoid"},
+    )  # fmt: skip
+    main(["load", str(run_file), "--ignore-zeroed"])
+    report = tmp_path / "report.json"
+    assert run(["validate", str(run_file), "--report", str(report)]) == 0
+    assert json.loads(report.read_text())["summary"]["n_fail"] == 0
+    # an option on the command line still decides
+    assert run(["validate", str(run_file), "--prefer-zeroed"]) == 1

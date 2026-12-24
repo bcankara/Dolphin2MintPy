@@ -535,7 +535,7 @@ def _cmd_validate(args):
     from dolphin2mintpy.protect import check_not_input, report_inputs
     from dolphin2mintpy.validate import exit_code, format_report, validate
 
-    settings = _collect(args, ("dolphin_dir", "zeroed", "sample_pairs"))
+    settings = _collect(args, ("dolphin_dir", "sample_pairs"))
     mintpy_dir = args.mintpy_dir
     if mintpy_dir is None and args.runfile:
         mintpy_dir = runconfig.read_run_file(args.runfile).get("out")
@@ -560,7 +560,8 @@ def _cmd_validate(args):
         mintpy_dir,
         report_path=args.report,
         sample_pairs=settings.get("sample_pairs"),
-        zeroed=settings.get("zeroed"),
+        # not the run file value: load may have overridden it; None means the recorded mode
+        zeroed=args.zeroed,
     )
     print(format_report(report))
     if args.report:
