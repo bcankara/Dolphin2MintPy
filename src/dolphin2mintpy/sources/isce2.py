@@ -838,7 +838,7 @@ def build_isce2(
     if baseline_dir is None:
         for cand in (isce_dir / "merged" / "baselines", isce_dir / "baselines"):
             # merged/baselines can exist with per-date sub-directories but no pair *.txt files
-            if cand.is_dir() and any(cand.glob("*/*.txt")):
+            if cand.is_dir() and any(not p.name.startswith(".") for p in cand.glob("*/*.txt")):
                 baseline_dir = cand
                 break
         if baseline_dir is None:

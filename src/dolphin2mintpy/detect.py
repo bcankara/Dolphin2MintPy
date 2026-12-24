@@ -103,8 +103,13 @@ def _common_parent(paths: list[Path]) -> Path | None:
     return parents.pop() if len(parents) == 1 else None
 
 
+def _visible(paths):
+    """``paths`` without the names starting with a dot (macOS keeps ``._*`` files)."""
+    return (p for p in paths if not p.name.startswith("."))
+
+
 def _single(paths) -> Path | None:
-    paths = sorted(paths)
+    paths = sorted(_visible(paths))
     return paths[0] if len(paths) == 1 else None
 
 
@@ -123,7 +128,7 @@ def isce_defaults(isce_dir) -> dict[str, str]:
     # same rule as the loader: merged/baselines can hold per-date sub-directories without the
     # pair *.txt files, which then live in baselines/; prefer the directory that has them
     cands = [c for c in (root / "merged" / "baselines", root / "baselines") if c.is_dir()]
-    with_files = [c for c in cands if any(c.glob("*/*.txt"))]
+    with_files = [c for c in cands if any(_visible(c.glob("*/*.txt")))]
     if with_files or cands:
         out["baseline_dir"] = str((with_files or cands)[0])
     xml = _single((root / "reference").glob("IW*.xml"))
@@ -237,7 +242,9 @@ def candidates(field: str, context: dict[str, str] | None = None, limit: int = 1
         cslc = Path(ctx["cslc_dir"])
         for where in (cslc, cslc.parent / "static", cslc / "static"):
             if where.is_dir():
-                found += sorted(p for p in where.glob("*.h5") if "static" in p.name.lower())
+                found += sorted(
+                    p for p in _visible(where.glob("*.h5")) if "static" in p.name.lower()
+                )
     elif field == "dem":
         roots = []
         for key in ("cslc_dir", "dolphin_dir"):
@@ -247,7 +254,7 @@ def candidates(field: str, context: dict[str, str] | None = None, limit: int = 1
         roots.append(Path.cwd())
         for where in roots:
             if where.is_dir():
-                found += sorted(p for p in where.iterdir() if _dem_candidate(p))
+                found += sorted(p for p in _visible(where.iterdir()) if _dem_candidate(p))
     seen, out = set(), []
     for p in found:
         s = str(p)
@@ -384,7 +391,7 @@ def check_path(name: str, value: str) -> FieldCheck:
             return FieldCheck(ERROR, "Directory not found")
         if name == "isce_dir" and not (path / "merged").is_dir():
             return FieldCheck(WARN, "No merged/ subdirectory")
-        if name == "cslc_dir" and not any(path.glob("*.h5")):
+        if name == "cslc_dir" and not any(_visible(path.glob("*.h5"))):
             return FieldCheck(ERROR, "No .h5 files in this directory")
         if name == "geom_dir" and not any(path.glob("hgt.rdr*")):
             return FieldCheck(WARN, "No hgt.rdr* file found")

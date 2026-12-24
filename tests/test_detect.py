@@ -154,3 +154,28 @@ def test_isce_defaults_prefer_the_baseline_directory_that_has_pair_files(tmp_pat
     assert detect.isce_defaults(tmp_path)["baseline_dir"] == str(tmp_path / "baselines")
     (tmp_path / "merged" / "baselines" / "20240107" / "20240107.txt").write_text("x")
     assert detect.isce_defaults(tmp_path)["baseline_dir"] == str(tmp_path / "merged" / "baselines")
+
+
+def test_hidden_files_are_not_offered(tmp_path):
+    cslc, baselines = tmp_path / "cslc", tmp_path / "isce" / "baselines"
+    cslc.mkdir()
+    (cslc / "._a.h5").write_bytes(b"x")
+    assert detect.check_path("cslc_dir", str(cslc)).level == "error"
+    (cslc / "a.h5").write_bytes(b"x")
+    (cslc / "static_layers.h5").write_bytes(b"x")
+    (cslc / "._static_layers.h5").write_bytes(b"x")
+    sug = detect.suggest_fields("opera", [str(cslc / "a.h5")])
+    assert sug["static"] == str(cslc / "static_layers.h5")
+    assert detect.candidates("static", {"cslc_dir": str(cslc)}) == [sug["static"]]
+
+    (tmp_path / "dem.tif").write_bytes(b"x")
+    (tmp_path / "._dem.tif").write_bytes(b"x")
+    found = detect.candidates("dem", {"cslc_dir": str(cslc)})
+    assert str(tmp_path / "dem.tif") in found and str(tmp_path / "._dem.tif") not in found
+
+    # a directory that holds only AppleDouble files is not the one with the pair files
+    (tmp_path / "isce" / "merged" / "baselines" / "d").mkdir(parents=True)
+    (tmp_path / "isce" / "merged" / "baselines" / "d" / "._p.txt").write_bytes(b"x")
+    (baselines / "d").mkdir(parents=True)
+    (baselines / "d" / "p.txt").write_text("x")
+    assert detect.isce_defaults(tmp_path / "isce")["baseline_dir"] == str(baselines)

@@ -222,7 +222,7 @@ def _scan(directory: Path, suffix: str) -> dict[str, Path]:
     """Map date12 -> file for ``*<suffix>``; two files with the same date12 are an error."""
     out: dict[str, Path] = {}
     for p in sorted(directory.glob(f"*{suffix}")):
-        if not p.name.endswith(suffix):
+        if p.name.startswith(".") or not p.name.endswith(suffix):  # "._*": macOS
             continue
         key = _date12_from_name(p)
         if key in out:

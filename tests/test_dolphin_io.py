@@ -370,3 +370,15 @@ class TestRasterioReads:
         block = dio.read_block(path, (1, 1, 5, 3))
         assert block.dtype == np.float32
         assert np.array_equal(block, arr[1:3, 1:5].astype(np.float32))
+
+
+def test_appledouble_files_are_ignored(tmp_path):
+    for sub, suffix in (("unwrapped", ".unw.tif"), ("unwrapped", ".unw.conncomp.tif"),
+                        ("interferograms", ".int.cor.tif")):  # fmt: skip
+        (tmp_path / sub).mkdir(exist_ok=True)
+        (tmp_path / sub / f"20240108_20240120{suffix}").write_bytes(b"x")
+        (tmp_path / sub / f"._20240108_20240120{suffix}").write_bytes(b"\0\x05\x16\x07")
+        (tmp_path / sub / f"._20240108_20240120{suffix[:-4]}.zeroed.tif").write_bytes(b"\0")
+    products = dio.find_products(tmp_path)
+    assert products.date12 == ["20240108_20240120"] and not products.zeroed
+    assert products.unw[0].name == "20240108_20240120.unw.tif"
