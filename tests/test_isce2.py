@@ -244,6 +244,17 @@ def test_lat_lon_ref_and_center_incidence(built, case):
     assert rec.get("CENTER_INCIDENCE_ANGLE") == pytest.approx(float(inc[nl // 2, nw // 2]))
 
 
+def test_dolphin_default_wavelength_is_accepted(tmp_path):
+    syn, iso = synth.build_radar_case(tmp_path)
+    cfg = syn.work_dir / "dolphin_config.yaml"
+    txt = cfg.read_text()
+    assert "0.05546576" in txt
+    # dolphin/constants.py SENTINEL_1_WAVELENGTH; the ISCE XML holds the rounded 0.05546576
+    cfg.write_text(txt.replace("0.05546576", repr(299_792_458 / 5.405e9)))
+    rec, _, _ = isce2.build_isce2(syn.work_dir, iso.isce_dir, isce_meta=make_meta())
+    assert rec.get("WAVELENGTH") == 0.05546576
+
+
 def test_wavelength_mismatch_raises(case):
     syn, iso = case
     with pytest.raises(ValueError, match="WAVELENGTH mismatch"):

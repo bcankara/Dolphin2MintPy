@@ -73,6 +73,9 @@ MINTPY_MASK_MAX_PIXELS = 50_000_000
 HEADING_TOL_PASS = 1.0  # degrees, after the meridian-convergence correction
 HEADING_TOL_FAIL = 3.0  # WARN up to here, FAIL beyond
 HEADING_SAMPLE = 20_000  # valid pixels used to average the convergence
+# m; Dolphin fills c / 5.405 GHz, CSLC / ISCE XML hold it rounded to 8 decimals. 1e-8 m is 2e-7
+# relative, no effect on displacement.
+WAVELENGTH_TOL = 1e-8
 SOURCE_SAMPLE_SEED = 20241124
 SOURCE_SAMPLE_SIZE = 2000
 SOURCE_ANGLE_TOL = 1e-4  # degrees
@@ -534,7 +537,7 @@ def _check_wavelength(ctx) -> dict:
         )
     if got is None:
         return _rec("meta.wavelength", FAIL, None, exp, "WAVELENGTH missing in stack")
-    ok = abs(got - exp) <= 1e-9 * max(1.0, abs(exp))
+    ok = abs(got - exp) <= WAVELENGTH_TOL
     return _rec("meta.wavelength", PASS if ok else FAIL, got, exp, "stack vs dolphin_config.yaml")
 
 

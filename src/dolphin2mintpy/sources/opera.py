@@ -73,8 +73,9 @@ MULTI_BURST_MSG = (
     "multi-burst OPERA stacks (several bursts per date, or different burst ids across dates) "
     "are not supported; load one burst at a time (one burst id, one CSLC file per date)"
 )
-#: ``WAVELENGTH`` of the CSLC vs Dolphin config tolerance (m).
-WAVELENGTH_TOL = 1e-9
+#: ``WAVELENGTH`` of the CSLC vs Dolphin config tolerance (m). Dolphin fills c / 5.405 GHz, the
+#: CSLC holds it rounded to 8 decimals; 1e-8 m is 2e-7 relative, no effect on displacement.
+WAVELENGTH_TOL = 1e-8
 #: layover_shadow_mask codes: 1 shadow, 2 layover, 3 both -> bad (MintPy shadowMask = True).
 SHADOW_CODES = (1, 2, 3)
 MASK_NODATA = 127

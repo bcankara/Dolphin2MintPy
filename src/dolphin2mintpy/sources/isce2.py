@@ -57,7 +57,9 @@ _REQUIRED_META = (
     "HEIGHT",
 )
 
-WAVELENGTH_TOL = 1e-9
+# Dolphin fills c / 5.405 GHz, the ISCE XML holds it rounded to 8 decimals; 1e-8 m is 2e-7
+# relative, no effect on displacement.
+WAVELENGTH_TOL = 1e-8
 # azimuthAngle is measured at each pixel, HEADING at the scene centre; the heading check below
 # subtracts the meridian convergence (same function as ``validate``, meta.heading_vs_azimuth) and
 # warns above this residual, the limit where validate stops passing.

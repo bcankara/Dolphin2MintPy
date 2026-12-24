@@ -267,6 +267,18 @@ class TestCorrectStack:
         for c in rep["checks"]:
             assert set(c) == {"name", "status", "measured", "expected", "detail"}
 
+    def test_dolphin_default_wavelength_passes(self, good, tmp_path):
+        kind, syn, work = good
+        dolphin = tmp_path / "dolphin"
+        shutil.copytree(syn.work_dir, dolphin)
+        cfg = dolphin / "dolphin_config.yaml"
+        txt = cfg.read_text()
+        assert "0.05546576" in txt
+        # dolphin/constants.py SENTINEL_1_WAVELENGTH; the stack holds the CSLC / XML value
+        cfg.write_text(txt.replace("0.05546576", repr(299_792_458 / 5.405e9)))
+        c = _by_name(val.validate(dolphin, work))["meta.wavelength"]
+        assert c["status"] == "PASS", c
+
     def test_counts_are_real(self, good):
         kind, syn, work = good
         rep = _by_name(val.validate(syn.work_dir, work))

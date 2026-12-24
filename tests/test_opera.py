@@ -570,6 +570,18 @@ class TestCropAndErrors:
         with pytest.raises(ValueError, match="WAVELENGTH mismatch"):
             opera.build_opera(dio.find_products(syn.work_dir), op.cslc_dir, op.static_file, dem)
 
+    def test_dolphin_default_wavelength_is_accepted(self, tmp_path):
+        syn, op = synth.build_geo_case(tmp_path)
+        dem, _ = synth.write_dem(tmp_path / "dem.tif", op)
+        cfg = syn.work_dir / "dolphin_config.yaml"
+        txt = cfg.read_text()
+        # dolphin/constants.py SENTINEL_1_WAVELENGTH; the CSLC holds the rounded 0.05546576
+        cfg.write_text(txt.replace("0.05546576", repr(299_792_458 / 5.405e9)))
+        rec, _, _ = opera.build_opera(
+            dio.find_products(syn.work_dir), op.cslc_dir, op.static_file, dem
+        )
+        assert rec.get("WAVELENGTH") == 0.05546576
+
     def test_static_grid_mismatch_rejected(self, case, tmp_path):
         bad = tmp_path / "static.h5"
         shutil.copy(case["op"].static_file, bad)
