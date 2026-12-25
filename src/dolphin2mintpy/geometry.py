@@ -39,6 +39,9 @@ from __future__ import annotations
 import numpy as np
 
 __all__ = [
+    "HEIGHT_MAX",
+    "HEIGHT_MIN",
+    "check_height_range",
     "SAT_HEIGHT_DEFAULT",
     "SENTINEL1_NAMES",
     "is_sentinel1",
@@ -66,6 +69,21 @@ SENTINEL1_NAMES = frozenset(
     | {f"s1{c}" for c in "abcd"}
     | {f"sentinel1{c}" for c in "abcd"}
 )
+
+
+#: Heights outside this range are not terrain: land lies between the Dead Sea shore and Everest.
+HEIGHT_MIN, HEIGHT_MAX = -500.0, 9000.0
+
+
+def check_height_range(height, what: str, remedy: str) -> None:
+    """``ValueError`` when the finite values of ``height`` leave ``HEIGHT_MIN..HEIGHT_MAX``."""
+    finite = height[np.isfinite(height)]
+    if finite.size and (finite.min() < HEIGHT_MIN or finite.max() > HEIGHT_MAX):
+        raise ValueError(
+            f"{what}: heights from {finite.min():.1f} to {finite.max():.1f} m are outside "
+            f"{HEIGHT_MIN:.0f}..{HEIGHT_MAX:.0f} m, most likely because the DEM has voids (for "
+            f"example -32768 or -9999) without a NoData tag. {remedy}"
+        )
 
 
 def is_sentinel1(name) -> bool:

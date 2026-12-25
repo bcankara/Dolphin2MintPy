@@ -25,7 +25,7 @@ from typing import NamedTuple
 import numpy as np
 
 from dolphin2mintpy.dolphin_io import Products, find_products, grid_info, read_dolphin_config
-from dolphin2mintpy.geometry import is_sentinel1
+from dolphin2mintpy.geometry import check_height_range, is_sentinel1
 from dolphin2mintpy.manifest import MetaRecorder, gate_untested
 from dolphin2mintpy.sources.isce_xml import read_isce_xml_metadata, read_spacecraft_name
 
@@ -391,6 +391,12 @@ def _read_geometry(geom_dir: Path, out_shape, strides, offset, in_shape=None) ->
             shadow_values = {int(v): int(c) for v, c in zip(vals, counts)}
             data = data != 0  # MintPy rule: any non-zero ISCE flag (1 shadow, 2 layover, 3 both)
         geom[ds] = data
+    check_height_range(
+        geom["height"],
+        str(files["hgt"]),
+        "Declare the void value in the DEM ('gdal_edit.py -a_nodata -32768 <dem>'), fill the "
+        "voids and rerun the ISCE2 geometry step: ISCE2 reads voids as terrain.",
+    )
 
     info = {
         "extension": ext,

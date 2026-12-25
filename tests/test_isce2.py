@@ -97,8 +97,8 @@ def test_decimation_index_exact(case, built):
         else:
             np.testing.assert_array_equal(got, expected, err_msg=ds)
     # index-unique hgt: pixel (i, j) is full[3i+1, 9j+4]
-    assert geom["height"][0, 0] == 1000 * 1 + 4
-    assert geom["height"][2, 3] == 1000 * 7 + 31
+    assert geom["height"][0, 0] == 100 * 1 + 4
+    assert geom["height"][2, 3] == 100 * 7 + 31
 
 
 def test_decimation_with_crop_offset(crop_case):
@@ -110,7 +110,7 @@ def test_decimation_with_crop_offset(crop_case):
     np.testing.assert_array_equal(
         geom["height"], iso.truth["hgt"][y0 + sy // 2 :: sy, x0 + sx // 2 :: sx][:nl, :nw]
     )
-    assert geom["height"][0, 0] == 1000 * (y0 + 1) + (x0 + 4)
+    assert geom["height"][0, 0] == 100 * (y0 + 1) + (x0 + 4)
     np.testing.assert_array_equal(
         geom["azimuthAngle"], iso.truth["az"][y0 + sy // 2 :: sy, x0 + sx // 2 :: sx][:nl, :nw]
     )
@@ -253,6 +253,17 @@ def test_dolphin_default_wavelength_is_accepted(tmp_path):
     cfg.write_text(txt.replace("0.05546576", repr(299_792_458 / 5.405e9)))
     rec, _, _ = isce2.build_isce2(syn.work_dir, iso.isce_dir, isce_meta=make_meta())
     assert rec.get("WAVELENGTH") == 0.05546576
+
+
+@pytest.mark.parametrize("value", [-32768.0, 20000.0])
+def test_hgt_outside_terrain_range_is_rejected(tmp_path, value):
+    syn, iso = synth.build_radar_case(tmp_path)
+    path = iso.isce_dir / "merged" / "geom_reference" / "hgt.rdr.full"
+    hgt = np.memmap(path, dtype=np.float64, mode="r+", shape=syn.full_shape)
+    hgt[1, 4] = value  # the sample of output pixel (0, 0) for strides (3, 9)
+    hgt.flush()
+    with pytest.raises(ValueError, match="hgt.rdr.full: heights from .* to .* are outside"):
+        isce2.build_isce2(syn.work_dir, iso.isce_dir, isce_meta=make_meta())
 
 
 def test_wavelength_mismatch_raises(case):

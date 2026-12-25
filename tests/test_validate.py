@@ -383,6 +383,19 @@ class TestCorruptions:
                 f.attrs["WAVELENGTH"] = "0.0555"
         _fails(val.validate(syn.work_dir, work), "meta.wavelength")
 
+    @pytest.mark.parametrize("value", [-20000.0, 20000.0])
+    def test_height_out_of_range(self, good, tmp_path, value):
+        kind, syn, work = _corrupt(good, tmp_path)
+        path = work / "inputs" / ("geometryGeo.h5" if kind == "geo" else "geometryRadar.h5")
+        name = "geometry.height_range"
+        assert _by_name(val.validate(syn.work_dir, work))[name]["status"] == "PASS"
+        with h5py.File(path, "r+") as f:
+            f["height"][3, 4] = value
+        _fails(val.validate(syn.work_dir, work), name)
+        with h5py.File(path, "r+") as f:
+            del f["height"]
+        assert _by_name(val.validate(syn.work_dir, work))[name]["status"] == "N/A"
+
     def test_shifted_geometry(self, good, tmp_path):
         kind, syn, work = _corrupt(good, tmp_path)
         if kind == "geo":

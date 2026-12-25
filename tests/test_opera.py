@@ -705,6 +705,26 @@ def _dem_with_hole(case, tmp_path, ncols):
     return dst
 
 
+@pytest.mark.parametrize("sentinel", [-32768, -9999, 20000])
+def test_undeclared_dem_voids_are_rejected(case, tmp_path, sentinel):
+    import rasterio
+
+    with rasterio.open(str(case["dem"])) as ds:
+        arr, prof = ds.read(1), ds.profile
+    arr[::4, ::4] = sentinel
+    dem = tmp_path / "dem_void.tif"
+    prof.update(nodata=None)
+    with rasterio.open(str(dem), "w", **prof) as ds:
+        ds.write(arr, 1)
+    with pytest.raises(ValueError, match=r"(?s)DEM .*heights from .* to .*gdal_edit.py -a_nodata"):
+        opera.build_opera(
+            dio.find_products(case["syn"].work_dir),
+            case["op"].cslc_dir,
+            case["op"].static_file,
+            dem,
+        )
+
+
 class TestPartialDem:
     def _frac(self, case, dem):
         syn = case["syn"]

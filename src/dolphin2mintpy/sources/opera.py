@@ -25,6 +25,7 @@ import numpy as np
 from dolphin2mintpy.constants import EARTH_RADIUS
 from dolphin2mintpy.dolphin_io import Products, find_products, grid_info, read_dolphin_config
 from dolphin2mintpy.geometry import (
+    check_height_range,
     corner_refs,
     is_sentinel1,
     sample_shift,
@@ -796,6 +797,11 @@ def build_opera(
     nan_h = np.isnan(height)
     if nan_h.all():
         raise ValueError(f"DEM {dem_file} does not cover the Dolphin grid (all NaN after warp)")
+    check_height_range(
+        height,
+        f"DEM {dem_file}",
+        "Declare the void value, e.g. 'gdal_edit.py -a_nodata -32768 <dem>', and load again.",
+    )
     n_nan = int(nan_h.sum())
     n_nan_valid = int((nan_h & valid).sum())
     dem_nan_fraction = n_nan_valid / n_valid

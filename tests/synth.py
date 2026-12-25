@@ -120,7 +120,7 @@ def geometry_fields_radar(shape):
     """ISCE2-like radar-geometry truth on the full grid ``shape = (L, W)``."""
     length, width = shape
     ii, jj = np.mgrid[0:length, 0:width]
-    hgt = (1000.0 * ii + jj).astype(np.float64)  # unique per pixel
+    hgt = (100.0 * ii + jj).astype(np.float64)  # unique per pixel, within terrain heights
     lat = (36.5 - 1.0e-3 * ii + 1.0e-4 * jj).astype(np.float64)
     lon = (-120.0 + 1.0e-3 * jj + 5.0e-5 * ii).astype(np.float64)
     inc = (33.0 + 0.10 * jj + 0.01 * ii).astype(np.float32)  # los band 1
