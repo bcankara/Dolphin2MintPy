@@ -177,11 +177,13 @@ def load(
         raise ValueError(f"block_rows must be >= 1, got {block_rows}")
     if source not in SOURCES:
         raise ValueError(f"Unknown source {source!r}; choose from {', '.join(SOURCES)}")
-    dolphin_dir = Path(expand(dolphin_dir))
     out_dir = Path(expand(out_dir))
-    isce_dir, meta_file, geom_dir = expand(isce_dir), expand(meta_file), expand(geom_dir)
-    baseline_dir, cslc_dir = expand(baseline_dir), expand(cslc_dir)
-    static_file, dem_file = expand(static_file), expand(dem_file)
+    # input paths are stored in the manifest, and validate may run from another directory
+    dolphin_dir = Path(expand(dolphin_dir, absolute=True))
+    isce_dir, meta_file, geom_dir, baseline_dir, cslc_dir, static_file, dem_file = (
+        expand(p, absolute=True)
+        for p in (isce_dir, meta_file, geom_dir, baseline_dir, cslc_dir, static_file, dem_file)
+    )
 
     if source == "isce2":
         if isce_dir is None:
@@ -317,6 +319,7 @@ def load(
             "num_pairs": products.num_pairs,
             "num_dates": len(products.dates),
             "geocoded": bool(grid.is_geocoded),
+            "geometry_datasets": sorted(geom),
             "zeroed_mode": zeroed,
             "zeroed_pairs": products.extras.get("zeroed_pairs", []),
             "allow_partial_dem": bool(allow_partial_dem),

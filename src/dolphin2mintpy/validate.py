@@ -31,6 +31,7 @@ import importlib.util
 import io
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -617,6 +618,24 @@ def _check_bperp(ctx) -> dict:
     )
 
 
+def _written_geometry_datasets(ctx) -> list[str]:
+    """Geometry datasets the manifest says the loader wrote (``height`` is always required)."""
+    extras = (ctx.manifest or {}).get("extras") or {}
+    names = (extras.get("loader") or {}).get("geometry_datasets")
+    if names is None:  # manifests written before the list was recorded: the source sections
+        isce = ((extras.get("isce2") or {}).get("geometry") or {}).get("files") or {}
+        layers = {
+            "lat": ("latitude",),
+            "lon": ("longitude",),
+            "los": ("incidenceAngle", "azimuthAngle", "slantRangeDistance"),
+            "shadowMask": ("shadowMask",),
+        }
+        names = [n for base in isce for n in layers.get(base, ())]
+        if (extras.get("opera") or {}).get("static_file"):
+            names = ["incidenceAngle", "azimuthAngle", "slantRangeDistance", "shadowMask"]
+    return sorted({"height", *names})
+
+
 def _check_geometry_files(ctx) -> dict:
     exp_name = "geometryGeo.h5" if ctx.geocoded else "geometryRadar.h5"
     if ctx.geom_path is None:
@@ -629,9 +648,8 @@ def _check_geometry_files(ctx) -> dict:
         )
     length = int(_fattr(ctx.attrs, "LENGTH") or -1)
     width = int(_fattr(ctx.attrs, "WIDTH") or -1)
-    problems = []
-    if "height" not in ctx.gnames:
-        problems.append("height missing")
+    required = _written_geometry_datasets(ctx)
+    problems = [f"{n} missing" for n in required if n not in ctx.gnames]
     for n in ctx.gnames:
         if ctx.gshape[n] != (length, width):
             problems.append(f"{n} shape {ctx.gshape[n]} != {(length, width)}")
@@ -651,7 +669,7 @@ def _check_geometry_files(ctx) -> dict:
         "geometry.shapes",
         FAIL if problems else PASS,
         {"file": ctx.geom_path.name, "datasets": {n: list(ctx.gshape[n]) for n in ctx.gnames}},
-        {"shape": [length, width], "required": "height"},
+        {"shape": [length, width], "required": required},
         "; ".join(problems) or "all datasets match LENGTH/WIDTH; stack and geometry attrs agree",
     )
 
@@ -1002,7 +1020,9 @@ def _check_orbit_direction(ctx) -> dict:
 
 # ---- independent perpendicular baseline (a sign flip or a scale error leaves the closure test
 # intact, so the stored values are recomputed from the orbits)
-BPERP_SAMPLE_PAIRS = 10  # evenly spaced stored pairs recomputed from their orbits
+#: No longer limits the check: every stored pair is recomputed (the cost is one orbit read per
+#: date, and an error can sit on dates that a sample of pairs does not touch).
+BPERP_SAMPLE_PAIRS = 10
 #: |slope of stored vs recomputed - 1|. The slopes of the real stacks differ from 1 by at most
 #: 1e-4 (ISCE2 against ISCE's burst mean, OPERA at the scene points), a 1 % scale error is a FAIL.
 BPERP_SLOPE_TOL = 0.01
@@ -1043,11 +1063,6 @@ def _isce_tops_files(ctx):
     if not cands:
         raise FileNotFoundError(f"no reference/IW*.xml under {isce_dir}")
     return Path(isce_dir), cands[0]
-
-
-def _pick_pairs(ctx, n):
-    idx = np.unique(np.linspace(0, ctx.m - 1, min(n, ctx.m)).round().astype(int))
-    return [ctx.date_pairs[i] for i in idx], ctx.bperp[idx]
 
 
 def _bperp_isce2_series(ctx, dates, ref_date):
@@ -1122,7 +1137,7 @@ def _bperp_opera_series(ctx, dates, ref_date):
 def _check_bperp_independent(ctx) -> dict:
     """Stored Bperp vs a recomputation from the orbits (sign and scale).
 
-    ``BPERP_SAMPLE_PAIRS`` evenly spaced stored pairs are recomputed as ``b[sec] - b[ref]`` with
+    Every stored pair is recomputed as ``b[sec] - b[ref]`` with
     ``b`` the Bperp of each date relative to the reference date, from the orbit of each date.
     The computation is :mod:`dolphin2mintpy.independent_bperp`: Lagrange interpolation of the
     state-vector positions, a bisection solution of the zero-Doppler time and its own
@@ -1156,7 +1171,7 @@ def _check_bperp_independent(ctx) -> dict:
         series_fn = _bperp_isce2_series
     if not ref_date:
         return _rec(name, WARN, None, None, "manifest lacks the Bperp reference date; unverified")
-    pairs, stored = _pick_pairs(ctx, BPERP_SAMPLE_PAIRS)
+    pairs, stored = ctx.date_pairs, ctx.bperp
     dates = sorted({d for p in pairs for d in p} - {ref_date})
     try:
         all_series, how = series_fn(ctx, dates, ref_date)
@@ -1188,7 +1203,7 @@ def _check_bperp_independent(ctx) -> dict:
         "max_abs_diff_m": f"<= {allowed:.2f} (max({BPERP_ABS_TOL}, "
         f"{BPERP_REL_TOL if ctx.geocoded else BPERP_ISCE2_REL_TOL} x max |b|))",
     }
-    detail = f"{len(pairs)} evenly spaced pairs; {how}"
+    detail = f"all {len(pairs)} stored pairs; {how}"
     tight_bad = False
     if ctx.geocoded:
         tight = BPERP_OPERA_ABS_TOL
@@ -1619,6 +1634,8 @@ def _check_dem_georef(ctx) -> dict | list:
     dem = inp.get("dem_file")
     if not ctx.geocoded:
         return _na(name, "radar-coordinate stack: no DEM warped onto the grid")
+    if ctx.manifest is None:
+        return _rec(name, WARN, None, None, "metadata_manifest.json missing; unverified")
     if not dem:
         return _na(name, "the manifest records no DEM file")
     from dolphin2mintpy.sources.dem_georef import detect_dem_georef
@@ -2089,6 +2106,8 @@ def _check_static_identity(ctx) -> dict | list:
     static = inp.get("static_file")
     if not ctx.geocoded:
         return _na(name, "radar-coordinate stack: no OPERA static layer")
+    if ctx.manifest is None:
+        return _rec(name, WARN, None, None, "metadata_manifest.json missing; unverified")
     if not static:
         return _na(name, "the manifest records no static file")
     if not Path(static).is_file():
@@ -2836,6 +2855,18 @@ def _dataset_attributes(path) -> dict:
     return out
 
 
+def _check_reference_attributes(ctx, name) -> dict:
+    """``meta.unrecorded_attributes`` without a manifest: only ``REF_*`` can still be judged.
+
+    The loader never writes a reference point, so those keys are unrecorded in any case.
+    """
+    found = sorted({k for attrs in (ctx.attrs, ctx.gattrs) for k in attrs if k.startswith("REF_")})
+    why = "metadata_manifest.json missing or unreadable: the recorded attributes are unknown"
+    if found:
+        why = f"attribute(s) the loader never writes: {', '.join(found)}; {why}"
+    return _rec(name, FAIL if found else WARN, {"reference_attributes": found}, None, why)
+
+
 def _check_unrecorded_attributes(ctx) -> dict:
     """Attributes in the loaded files that the loader did not write.
 
@@ -2850,7 +2881,7 @@ def _check_unrecorded_attributes(ctx) -> dict:
     name = "meta.unrecorded_attributes"
     man = ctx.manifest
     if man is None:
-        return _na(name, "metadata_manifest.json missing: the recorded attributes are unknown")
+        return _check_reference_attributes(ctx, name)
     recorded = (set(man.get("fields") or {}) - _MANIFEST_ONLY_KEYS) | _WRITER_ATTRS
     found = {}
     for label, attrs in (("ifgramStack.h5", ctx.attrs), ("geometry", ctx.gattrs)):
@@ -2893,6 +2924,56 @@ def _check_unrecorded_attributes(ctx) -> dict:
         "added after the load (by hand, by a script or by a MintPy step run in this directory)"
     )
     return _rec(name, FAIL if consumed else WARN, measured, expected, "; ".join(parts))
+
+
+def _same_value(have, want) -> bool:
+    """An HDF5 attribute against its manifest value: as numbers when both are, else as text."""
+    if isinstance(want, list):
+        want = ",".join(str(v) for v in want)
+    try:
+        a, b = float(have), float(want)
+    except (TypeError, ValueError):
+        return str(have) == str(want)
+    return math.isclose(a, b, rel_tol=1e-12, abs_tol=0.0) or (math.isnan(a) and math.isnan(b))
+
+
+def _check_manifest_values(ctx) -> dict:
+    """Every attribute the loader wrote is still in both files with the recorded value.
+
+    The loader writes the manifest fields that are exported to MintPy (all but
+    ``_MANIFEST_ONLY_KEYS``) into ``ifgramStack.h5`` and the geometry file; only ``FILE_TYPE``
+    differs between the two, and it is forced by the writer. MintPy adds attributes of its own
+    (``REF_*``, ``mintpy.*``) but rewrites none of these.
+    """
+    name = "meta.manifest_values"
+    man = ctx.manifest
+    if man is None:
+        return _rec(
+            name, WARN, None, None, "metadata_manifest.json missing; values cannot be compared"
+        )
+    fields = man.get("fields") or {}
+    keys = sorted(set(fields) - _MANIFEST_ONLY_KEYS - {"FILE_TYPE"})
+    files = [("ifgramStack.h5", ctx.attrs)]
+    if ctx.geom_path is not None:
+        files.append(("geometry", ctx.gattrs))
+    found, parts = {}, []
+    for label, attrs in files:
+        for k in keys:
+            want = fields[k].get("value")
+            if k not in attrs:
+                parts.append(f"{label}: {k} missing")
+            elif not _same_value(attrs[k], want):
+                parts.append(f"{label}: {k} = {attrs[k]}, manifest {want}")
+            else:
+                continue
+            found.setdefault(label, {})[k] = {"file": attrs.get(k), "manifest": want}
+    return _rec(
+        name,
+        FAIL if parts else PASS,
+        {"n_attributes": len(keys), "differences": found},
+        {"differences": 0},
+        "; ".join(parts) or "every recorded attribute has its manifest value",
+    )
 
 
 def _check_unw0_cc_positive(ctx, accs) -> dict:
@@ -3111,6 +3192,7 @@ def validate(
     checks += _safe("geometry.latlon_complete", _check_latlon_complete, ctx, accs)
     checks += _safe("manifest.fallbacks", _check_manifest_fallbacks, ctx)
     checks += _safe("meta.unrecorded_attributes", _check_unrecorded_attributes, ctx)
+    checks += _safe("meta.manifest_values", _check_manifest_values, ctx)
     checks += _safe("geometry.nan_on_valid_phase", _check_geometry_nan, ctx, accs)
     checks += _safe("mintpy.check_loaded_dataset", _check_loaded_dataset, ctx)
     checks += _safe("network.pairs_complete", _check_pairs_complete, ctx)
