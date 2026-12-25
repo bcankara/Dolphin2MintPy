@@ -965,7 +965,9 @@ def _check_orbit_direction(ctx) -> dict:
 
 # ---- independent perpendicular baseline (a sign flip or a scale error leaves the closure test
 # intact, so the stored values are recomputed from the orbits)
-BPERP_SAMPLE_PAIRS = 10  # evenly spaced stored pairs recomputed from their orbits
+#: No longer limits the check: every stored pair is recomputed (the cost is one orbit read per
+#: date, and an error can sit on dates that a sample of pairs does not touch).
+BPERP_SAMPLE_PAIRS = 10
 #: |slope of stored vs recomputed - 1|. The slopes of the real stacks differ from 1 by at most
 #: 1e-4 (ISCE2 against ISCE's burst mean, OPERA at the scene points), a 1 % scale error is a FAIL.
 BPERP_SLOPE_TOL = 0.01
@@ -1006,11 +1008,6 @@ def _isce_tops_files(ctx):
     if not cands:
         raise FileNotFoundError(f"no reference/IW*.xml under {isce_dir}")
     return Path(isce_dir), cands[0]
-
-
-def _pick_pairs(ctx, n):
-    idx = np.unique(np.linspace(0, ctx.m - 1, min(n, ctx.m)).round().astype(int))
-    return [ctx.date_pairs[i] for i in idx], ctx.bperp[idx]
 
 
 def _bperp_isce2_series(ctx, dates, ref_date):
@@ -1085,7 +1082,7 @@ def _bperp_opera_series(ctx, dates, ref_date):
 def _check_bperp_independent(ctx) -> dict:
     """Stored Bperp vs a recomputation from the orbits (sign and scale).
 
-    ``BPERP_SAMPLE_PAIRS`` evenly spaced stored pairs are recomputed as ``b[sec] - b[ref]`` with
+    Every stored pair is recomputed as ``b[sec] - b[ref]`` with
     ``b`` the Bperp of each date relative to the reference date, from the orbit of each date.
     The computation is :mod:`dolphin2mintpy.independent_bperp`: Lagrange interpolation of the
     state-vector positions, a bisection solution of the zero-Doppler time and its own
@@ -1119,7 +1116,7 @@ def _check_bperp_independent(ctx) -> dict:
         series_fn = _bperp_isce2_series
     if not ref_date:
         return _rec(name, WARN, None, None, "manifest lacks the Bperp reference date; unverified")
-    pairs, stored = _pick_pairs(ctx, BPERP_SAMPLE_PAIRS)
+    pairs, stored = ctx.date_pairs, ctx.bperp
     dates = sorted({d for p in pairs for d in p} - {ref_date})
     try:
         all_series, how = series_fn(ctx, dates, ref_date)
@@ -1151,7 +1148,7 @@ def _check_bperp_independent(ctx) -> dict:
         "max_abs_diff_m": f"<= {allowed:.2f} (max({BPERP_ABS_TOL}, "
         f"{BPERP_REL_TOL if ctx.geocoded else BPERP_ISCE2_REL_TOL} x max |b|))",
     }
-    detail = f"{len(pairs)} evenly spaced pairs; {how}"
+    detail = f"all {len(pairs)} stored pairs; {how}"
     tight_bad = False
     if ctx.geocoded:
         tight = BPERP_OPERA_ABS_TOL

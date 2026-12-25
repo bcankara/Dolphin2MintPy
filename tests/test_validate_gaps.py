@@ -1,6 +1,7 @@
 """validate: attribute values, baselines of every date, lost manifest, paths, missing layers."""
 
 import h5py
+import numpy as np
 import pytest
 from test_validate import _by_name, _corrupt, build_mintpy_dir
 
@@ -85,3 +86,26 @@ def test_values_without_manifest_warn(good, tmp_path):
     (work / "metadata_manifest.json").unlink()
     c = _by_name(val.validate(syn.work_dir, work))[VALUES]
     assert c["status"] == "WARN" and "manifest" in c["detail"], c
+
+
+# --------------------------------------------------------------------------------------
+# independent Bperp of every date
+# --------------------------------------------------------------------------------------
+@pytest.mark.parametrize("kind", ["radar", "geo"])
+def test_bperp_error_on_dates_outside_ten_pairs_fails(tmp_path, kind):
+    """500 m on the dates that 10 evenly spaced pairs never touch; the closure stays satisfied."""
+    syn, work = build_mintpy_dir(tmp_path, kind, n_dates=30)
+    c = _by_name(val.validate(syn.work_dir, work))["meta.bperp_independent"]
+    assert c["status"] == "PASS", c
+    with h5py.File(work / "inputs" / "ifgramStack.h5", "r+") as f:
+        pairs = [(a.decode(), b.decode()) for a, b in f["date"][:]]
+        sample = np.unique(np.linspace(0, len(pairs) - 1, 10).round().astype(int))
+        unused = {d for p in pairs for d in p} - {d for i in sample for d in pairs[i]}
+        assert unused - {syn.dates[0]}
+        bperp = f["bperp"][:]
+        bperp += [500.0 * ((s in unused) - (r in unused)) for r, s in pairs]
+        f["bperp"][:] = bperp
+    checks = _by_name(val.validate(syn.work_dir, work))
+    assert checks["meta.bperp_closure"]["status"] == "PASS"
+    c = checks["meta.bperp_independent"]
+    assert c["status"] == "FAIL" and c["measured"]["n_pairs"] == len(pairs), c
