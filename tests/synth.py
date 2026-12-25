@@ -24,6 +24,7 @@ ISCE2 geometry grid / OPERA CSLC grid. Dolphin's input is the full grid minus ``
 from __future__ import annotations
 
 import datetime as dt
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -882,6 +883,57 @@ def make_opera_inputs(root, syn: SynthDolphin) -> SynthOpera:
         wavelength=WAVELENGTH,
         heading_expected=heading,
     )
+
+
+def split_into_bursts(root, syn: SynthDolphin, opera: SynthOpera, rows=((0, 36), (27, 60))):
+    """Cut the burst of :func:`make_opera_inputs` into overlapping bursts of one pass.
+
+    Burst ``k`` holds the CSLC rows ``rows[k]`` under its own burst id (IW2 bursts 292329, 292330,
+    ...) and starts 2.76 s after the one before. The orbits stay the same, so a load of the cut
+    files must give the geometry of the uncut burst. ``cslc_file_list`` of the Dolphin config is
+    rewritten. Returns ``(cslc_dir, static_dir, [burst ids])``.
+    """
+    import h5py
+    import yaml
+
+    root = Path(root)
+    cdir, sdir = root / "cslc_bursts", root / "static_bursts"
+    cdir.mkdir(parents=True)
+    sdir.mkdir(parents=True)
+    ib = "metadata/processing_information/input_burst_metadata/"
+    ids, listed = [], []
+    for k, (r0, r1) in enumerate(rows):
+        number = 292329 + k
+        burst = f"t137_{number}_iw2"
+        ids.append(burst)
+        for src, out in [
+            *((f, cdir) for f in opera.cslc_files),
+            (opera.static_file, sdir),
+        ]:
+            dst = out / src.name.replace("292329", str(number))
+            shutil.copy(src, dst)
+            with h5py.File(dst, "r+") as f:
+                for name in list(f["data"]):
+                    ds = f["data"][name]
+                    if ds.ndim == 2 or name == "y_coordinates":
+                        cut = ds[r0:r1]
+                        del f["data"][name]
+                        f["data"][name] = cut
+                del f["identification/burst_id"]
+                f["identification/burst_id"] = np.bytes_(burst)
+                if out is cdir:
+                    listed.append(str(dst))
+                    for key in ("sensing_start", "sensing_stop"):
+                        t = dt.datetime.strptime(f[ib + key][()].decode(), "%Y-%m-%d %H:%M:%S.%f")
+                        del f[ib + key]
+                        f[ib + key] = np.bytes_(
+                            (t + dt.timedelta(seconds=2.76 * k)).strftime("%Y-%m-%d %H:%M:%S.%f")
+                        )
+    cfg_file = syn.work_dir / "dolphin_config.yaml"
+    cfg = yaml.safe_load(cfg_file.read_text())
+    cfg["cslc_file_list"] = listed
+    cfg_file.write_text(yaml.safe_dump(cfg, sort_keys=False))
+    return cdir, sdir, ids
 
 
 def write_dem(path, opera: SynthOpera, margin_deg=0.01, res_deg=0.0005):

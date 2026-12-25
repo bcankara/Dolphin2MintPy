@@ -1311,13 +1311,23 @@ def _opera_sensing_mid_s(ctx) -> tuple[float, str]:
     if not path.is_file():
         raise FileNotFoundError(f"CSLC of {ref_date} not accessible: {path}")
     base = "/metadata/processing_information/input_burst_metadata/"
-    with h5py.File(path, "r") as f:
 
-        def txt(key):
-            v = f[base + key][()]
-            return v.decode() if isinstance(v, bytes | np.bytes_) else str(v)
+    def times(p):
+        with h5py.File(p, "r") as f:
 
-        start, stop = _parse_utc(txt("sensing_start")), _parse_utc(txt("sensing_stop"))
+            def txt(key):
+                v = f[base + key][()]
+                return v.decode() if isinstance(v, bytes | np.bytes_) else str(v)
+
+            return _parse_utc(txt("sensing_start")), _parse_utc(txt("sensing_stop"))
+
+    from dolphin2mintpy.independent_bursts import recorded_bursts, sensing_middle
+
+    bursts = recorded_bursts(ctx.manifest)
+    if bursts:
+        mid = sensing_middle([b["cslc_files"][ref_date] for b in bursts.values()], times)
+        return _tod(mid), f"first start to last stop of {len(bursts)} bursts on {ref_date}"
+    start, stop = times(path)
     mid = start + (stop - start) / 2
     return _tod(mid), f"{path.name} sensing_start {start}, sensing_stop {stop}"
 
@@ -1496,8 +1506,12 @@ def _check_source_offset(ctx) -> dict:
             return _rec(name, WARN, None, None, "manifest lacks static_offset_xy; unverified")
         try:
             off = _independent_static_offset(ctx, inp)
+            wrong = _burst_offset_differences(ctx)
         except (FileNotFoundError, OSError, ValueError, KeyError) as e:
             return _rec(name, WARN, None, None, f"static grid not readable: {e}; unverified")
+        if wrong:
+            what = "per burst: offset in the manifest, offset from the file"
+            return _rec(name, FAIL, wrong, {"static_offset_xy": "equal"}, what)
         rec = tuple(int(v) for v in rec)
         ok = rec == tuple(off)
         return _rec(
@@ -1536,6 +1550,20 @@ def _check_source_offset(ctx) -> dict:
         f"{detail}; certain because {proof}"
         + ("" if ok else f"; the manifest and the layers use {rec}, the inputs give {off}"),
     )
+
+
+def _burst_offset_differences(ctx) -> dict:
+    """``{burst: [manifest offset, offset from the file]}`` of the bursts where the two differ."""
+    from dolphin2mintpy.independent_bursts import corner_offset, recorded_bursts
+
+    x0, y0 = _fattr(ctx.attrs, "X_FIRST"), _fattr(ctx.attrs, "Y_FIRST")
+    wrong = {}
+    for burst, b in recorded_bursts(ctx.manifest).items():
+        have = [int(v) for v in b["static_offset_xy"]]
+        want = list(corner_offset(b["static_file"], x0, y0))
+        if have != want:
+            wrong[burst] = [have, want]
+    return wrong
 
 
 def _check_dem_georef(ctx) -> dict | list:
@@ -2037,7 +2065,18 @@ def _check_static_identity(ctx) -> dict | list:
         "burst_id": None if burst is None else str(burst).lower(),
         "track_number": None if track is None else int(track),
     }
+    from dolphin2mintpy.independent_bursts import recorded_bursts
+
     problems, missing, unknown = [], [], []
+    for other, b in recorded_bursts(ctx.manifest).items():
+        if not Path(b["static_file"]).is_file():
+            missing.append(f"readable static file of {other}")
+            continue
+        found = read_static_identity(b["static_file"])
+        if found.get("burst_id") != other.lower():
+            problems.append(f"burst_id {found.get('burst_id')!r} != burst {other!r}")
+        if track is not None and found.get("track_number") not in (None, int(track)):
+            problems.append(f"track_number of {other} {found['track_number']!r} != {int(track)}")
     for key, want in expected.items():
         have = ident.get(key)
         if want is None:
@@ -2333,18 +2372,34 @@ def _opera_static_values(ctx, inp, rows, cols):
     if not strides:
         raise ValueError("manifest lacks strides_yx")
     static = inp.get("static_file")
-    off = _independent_static_offset(ctx, inp)
     sy, sx = (int(v) for v in strides)
-    ox, oy = (int(v) for v in off)
-    r = oy + sy // 2 + rows * sy
-    c = ox + sx // 2 + cols * sx
-    e = np.empty(rows.size, dtype=np.float64)
-    n = np.empty(rows.size, dtype=np.float64)
-    m = np.empty(rows.size, dtype=np.int64)
-    with h5py.File(static, "r") as f:
-        de, dn, dm = f["data/los_east"], f["data/los_north"], f["data/layover_shadow_mask"]
-        for k in np.lexsort((c, r)):  # row-major order for sequential access
-            e[k], n[k], m[k] = de[r[k], c[k]], dn[r[k], c[k]], dm[r[k], c[k]]
+    from dolphin2mintpy.independent_bursts import recorded_bursts, static_samples
+
+    bursts = recorded_bursts(ctx.manifest)
+    if bursts:
+        from dolphin2mintpy.independent_source import sample_centre
+
+        for b in bursts.values():
+            if not Path(b["static_file"]).is_file():
+                raise FileNotFoundError(f"static file {b['static_file']} not accessible")
+        x = sample_centre(_fattr(ctx.attrs, "X_FIRST"), _fattr(ctx.attrs, "X_STEP"), sx, cols)
+        y = sample_centre(_fattr(ctx.attrs, "Y_FIRST"), _fattr(ctx.attrs, "Y_STEP"), sy, rows)
+        e, n, m, source = static_samples([b["static_file"] for b in bursts.values()], x, y)
+        counts = [int((source == k).sum()) for k in range(len(bursts))]
+        where = f"{len(bursts)} bursts, samples per burst {counts}, located by coordinates"
+    else:
+        off = _independent_static_offset(ctx, inp)
+        ox, oy = (int(v) for v in off)
+        r = oy + sy // 2 + rows * sy
+        c = ox + sx // 2 + cols * sx
+        e = np.empty(rows.size, dtype=np.float64)
+        n = np.empty(rows.size, dtype=np.float64)
+        m = np.empty(rows.size, dtype=np.int64)
+        with h5py.File(static, "r") as f:
+            de, dn, dm = f["data/los_east"], f["data/los_north"], f["data/layover_shadow_mask"]
+            for k in np.lexsort((c, r)):  # row-major order for sequential access
+                e[k], n[k], m[k] = de[r[k], c[k]], dn[r[k], c[k]], dm[r[k], c[k]]
+        where = f"static offset {tuple(off)} (from the static file coordinates)"
     ok = np.isfinite(e) & np.isfinite(n) & ~((e == 0) & (n == 0)) & (m != 127)
     e0, n0 = np.where(ok, e, 0.0), np.where(ok, n, 0.0)
     up = np.sqrt(np.clip(1.0 - e0**2 - n0**2, 0.0, None))
@@ -2353,8 +2408,7 @@ def _opera_static_values(ctx, inp, rows, cols):
     shadow = np.isin(m, (1, 2, 3)).astype(np.float64)
     note = (
         f"{Path(static).name} los_east/los_north recomputed (up=sqrt(1-e^2-n^2), "
-        f"az=atan2(-e,n)); centre sample, static offset {tuple(off)} (from the static file "
-        f"coordinates), strides {(sy, sx)}"
+        f"az=atan2(-e,n)); centre sample, {where}, strides {(sy, sx)}"
     )
     return {"incidenceAngle": inc, "azimuthAngle": az, "shadowMask": shadow}, note
 

@@ -9,8 +9,9 @@
   (:mod:`dolphin2mintpy.orbit`).
 
 Every geometry layer is read at the position of Dolphin's phase sample, for any stride (see
-:mod:`dolphin2mintpy.geometry`). Only single-burst stacks are supported. h5py and rasterio are
-imported lazily.
+:mod:`dolphin2mintpy.geometry`). A run over several bursts, which Dolphin stitches into one grid,
+needs one STATIC file per burst; their layers are combined on the Dolphin grid by
+:mod:`dolphin2mintpy.sources.opera_bursts`. h5py and rasterio are imported lazily.
 """
 
 from __future__ import annotations
@@ -40,6 +41,15 @@ from dolphin2mintpy.orbit import (
     llh_to_ecef,
 )
 from dolphin2mintpy.sources.dem_georef import detect_dem_georef
+from dolphin2mintpy.sources.opera_bursts import (
+    burst_label,
+    check_between_bursts,
+    group_by_burst,
+    match_static_files,
+    mosaic_static,
+    primary_burst,
+    static_files,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -69,9 +79,8 @@ MAX_SENSING_SPREAD_S = 30.0
 SLANT_GRID_STEP = 32
 #: Share of NaN DEM heights among valid geometry pixels above which loading stops.
 DEM_NAN_ERROR_FRACTION = 0.05
-MULTI_BURST_MSG = (
-    "multi-burst OPERA stacks (several bursts per date, or different burst ids across dates) "
-    "are not supported; load one burst at a time (one burst id, one CSLC file per date)"
+BURST_CHANGE_MSG = (
+    "every date of a burst must come from the same burst id (one CSLC file per burst and date)"
 )
 #: ``WAVELENGTH`` of the CSLC vs Dolphin config tolerance (m).
 WAVELENGTH_TOL = 1e-9
@@ -132,7 +141,7 @@ def shadow_mask_from_layover(mask) -> np.ndarray:
     return np.isin(np.asarray(mask), SHADOW_CODES)
 
 
-def static_offset(static_x, static_y, geotransform, strides, *, tol=1e-6):
+def static_offset(static_x, static_y, geotransform, strides, *, tol=1e-6, allow_outside=False):
     """Offset ``(ox, oy)`` in static-grid pixels of the Dolphin grid origin, plus the strides.
 
     Parameters
@@ -143,12 +152,15 @@ def static_offset(static_x, static_y, geotransform, strides, *, tol=1e-6):
         Dolphin raster geotransform (upper-left pixel corner).
     strides : (sy, sx)
         Dolphin strides from its config; checked against the geotransform.
+    allow_outside : bool
+        Accept a Dolphin grid that starts before the static grid (negative offset), as a burst
+        inside a stitched grid does.
 
     Raises
     ------
     ValueError
         If the Dolphin pixel size is not ``stride * static spacing``, the origin is not on a
-        static pixel corner, or lies outside the static grid.
+        static pixel corner, or lies outside the static grid (unless ``allow_outside``).
     """
     sy, sx = (int(s) for s in strides)
     dx = float(static_x[1] - static_x[0])
@@ -173,7 +185,7 @@ def static_offset(static_x, static_y, geotransform, strides, *, tol=1e-6):
         raise ValueError(
             f"Dolphin grid origin is not on a static pixel corner (offset {fx:.4f}, {fy:.4f} px)"
         )
-    if ox < 0 or oy < 0:
+    if not allow_outside and (ox < 0 or oy < 0):
         raise ValueError(f"Dolphin grid starts outside the static grid (offset {ox}, {oy})")
     return ox, oy
 
@@ -397,42 +409,54 @@ def _parse_time(text: str) -> dt.datetime:
         raise ValueError(f"Cannot parse time string {text!r}") from exc
 
 
-def _resolve_cslc_files(cslc_dir, dates, cfg_list) -> dict[str, Path]:
-    """Map each Dolphin date (YYYYMMDD) to exactly one CSLC ``.h5`` file in ``cslc_dir``."""
+def _resolve_cslc_files(cslc_dir, dates, cfg_list) -> dict[str, dict[str, Path]]:
+    """``{burst: {date: CSLC file}}``: exactly one ``.h5`` in ``cslc_dir`` per burst and date.
+
+    ``burst`` is the burst part of the file name (``t137_292329_iw2``). Dolphin's
+    ``cslc_file_list`` decides which bursts belong to the run when it names files found here, so
+    a directory may hold more bursts than Dolphin processed.
+    """
     cslc_dir = Path(cslc_dir)
     if not cslc_dir.is_dir():
         raise FileNotFoundError(f"CSLC directory not found: {cslc_dir}")
-    by_date: dict[str, list[Path]] = {}
-    burst_of: dict[Path, str] = {}
-    for p in sorted(cslc_dir.glob("*.h5")):
-        m = _CSLC_NAME_RE.match(p.name)
-        if m:
-            by_date.setdefault(m.group(2), []).append(p)
-            burst_of[p] = m.group(1)
     cfg_names = {Path(c).name for c in cfg_list}
-    out, missing = {}, []
-    for d in dates:
-        cands = by_date.get(d, [])
-        if not cands:
-            missing.append(d)
-            continue
-        if len(cands) > 1:
-            if len({burst_of[p] for p in cands}) > 1:
-                raise ValueError(
-                    f"{len(cands)} CSLC files for {d} in {cslc_dir} belong to different bursts "
-                    f"({sorted({burst_of[p] for p in cands})}): {MULTI_BURST_MSG}"
-                )
-            listed = [p for p in cands if p.name in cfg_names]
-            if len(listed) == 1:
-                cands = listed
-            else:
-                raise ValueError(
-                    f"{len(cands)} CSLC files for {d} in {cslc_dir} and Dolphin's cslc_file_list "
-                    f"does not single one out: {[p.name for p in cands]}"
-                )
-        out[d] = cands[0]
-    if missing:
-        raise FileNotFoundError(f"No CSLC file for {len(missing)} date(s) in {cslc_dir}: {missing}")
+    found = group_by_burst(
+        (p, m.group(1), m.group(2))
+        for p in sorted(cslc_dir.glob("*.h5"))
+        if not p.name.startswith(".") and (m := _CSLC_NAME_RE.match(p.name))
+    )
+    wanted = set(dates)
+    listed = {
+        b: by_date
+        for b, by_date in found.items()
+        if any(p.name in cfg_names for d, ps in by_date.items() if d in wanted for p in ps)
+    }
+    # without a usable file list, every burst with a file on a date of the run counts
+    bursts = listed or {b: by_date for b, by_date in found.items() if wanted & set(by_date)}
+    if not bursts:
+        raise FileNotFoundError(
+            f"No CSLC file for {len(dates)} date(s) in {cslc_dir}: {list(dates)}"
+        )
+    out: dict[str, dict[str, Path]] = {}
+    for burst, by_date in sorted(bursts.items()):
+        missing = [d for d in dates if d not in by_date]
+        if missing:
+            which = f" of burst {burst}" if len(bursts) > 1 else ""
+            raise FileNotFoundError(
+                f"No CSLC file{which} for {len(missing)} date(s) in {cslc_dir}: {missing}"
+            )
+        out[burst] = {}
+        for d in dates:
+            cands = by_date[d]
+            if len(cands) > 1:
+                named = [p for p in cands if p.name in cfg_names]
+                if len(named) != 1:
+                    raise ValueError(
+                        f"{len(cands)} CSLC files for {d} in {cslc_dir} and Dolphin's "
+                        f"cslc_file_list does not single one out: {[p.name for p in cands]}"
+                    )
+                cands = named
+            out[burst][d] = cands[0]
     return out
 
 
@@ -559,7 +583,7 @@ def _check_consistency(infos: dict[str, dict], rec: MetaRecorder) -> dict:
     ):
         for d in dates[1:]:
             if infos[d][key] != ref[key]:
-                extra = f"; {MULTI_BURST_MSG}" if key == "burst_id" else ""
+                extra = f"; {BURST_CHANGE_MSG}" if key == "burst_id" else ""
                 raise ValueError(
                     f"{what} differs between dates: {dates[0]} has {ref[key]!r}, "
                     f"{d} has {infos[d][key]!r}{extra}"
@@ -647,6 +671,62 @@ def check_static_identity(identity: dict, ref: dict, static_file) -> list[str]:
     return unconfirmed
 
 
+def _read_static(static_file, ref, gt, strides, out_shape, *, partial):
+    """Static layers of one burst on the Dolphin grid, after checking identity and grid.
+
+    ``ref`` is the CSLC description of the burst at the reference date. With ``partial`` the
+    burst may cover only a part of the Dolphin grid: the result is then a
+    :class:`~dolphin2mintpy.sources.opera_bursts.Patch`. Otherwise it is the tuple ``(los_east,
+    los_north, layover_shadow_mask)`` of full Dolphin shape. The second value holds ``file``,
+    ``identity``, ``unconfirmed`` and ``offset`` (``(ox, oy)``, negative where the Dolphin grid
+    starts before the burst).
+    """
+    import h5py
+
+    from dolphin2mintpy.sources.opera_bursts import read_patch
+
+    identity = read_static_identity(static_file)
+    unconfirmed = check_static_identity(identity, ref, static_file)
+    with h5py.File(static_file, "r") as f:
+        sx_c = np.asarray(f["/data/x_coordinates"][()], dtype=float)
+        sy_c = np.asarray(f["/data/y_coordinates"][()], dtype=float)
+        s_epsg = int(f["/data/projection"][()])
+        if s_epsg != ref["epsg"]:
+            raise ValueError(f"static EPSG {s_epsg} != CSLC EPSG {ref['epsg']}")
+        if (sy_c.size, sx_c.size) != ref["shape"]:
+            raise ValueError(f"static grid {(sy_c.size, sx_c.size)} != CSLC grid {ref['shape']}")
+        if not (
+            np.isclose(sx_c[0], ref["x_first"], rtol=0, atol=1e-6)
+            and np.isclose(sx_c[-1], ref["x_last"], rtol=0, atol=1e-6)
+            and np.isclose(sy_c[0], ref["y_first"], rtol=0, atol=1e-6)
+            and np.isclose(sy_c[-1], ref["y_last"], rtol=0, atol=1e-6)
+        ):
+            raise ValueError("static layer coordinates differ from the CSLC grid")
+        if not (
+            np.allclose(np.diff(sx_c), ref["x_spacing"], rtol=0, atol=1e-6)
+            and np.allclose(np.diff(sy_c), ref["y_spacing"], rtol=0, atol=1e-6)
+        ):
+            raise ValueError("static layer coordinates are not uniformly spaced like the CSLC grid")
+        offset = static_offset(sx_c, sy_c, gt, strides, allow_outside=partial)
+        sets = [f["/data/los_east"], f["/data/los_north"], f["/data/layover_shadow_mask"]]
+        if partial:
+            data = read_patch(sets, offset, strides, out_shape)
+            if data is None:
+                raise ValueError(
+                    f"burst {ref['burst_id']} ({Path(static_file).name}) does not overlap the "
+                    "Dolphin grid"
+                )
+        else:
+            data = tuple(slice_static(ds, offset, strides, out_shape) for ds in sets)
+    info = {
+        "file": str(static_file),
+        "identity": identity,
+        "unconfirmed": unconfirmed,
+        "offset": offset,
+    }
+    return data, info
+
+
 # ======================================================================================
 # main entry
 # ======================================================================================
@@ -670,9 +750,10 @@ def build_opera(
     dolphin : str, Path or Products
         Dolphin work directory (or its :class:`~dolphin2mintpy.dolphin_io.Products`).
     cslc_dir : str or Path
-        Directory with one OPERA CSLC-S1 ``.h5`` per Dolphin date.
+        Directory with one OPERA CSLC-S1 ``.h5`` per burst and Dolphin date.
     static_file : str or Path
-        OPERA CSLC-S1-STATIC ``.h5`` (same burst).
+        OPERA CSLC-S1-STATIC ``.h5`` of the burst, or a directory with one STATIC file for every
+        burst of the run.
     dem_file : str or Path
         DEM (any raster or VRT rasterio can open); warped to the Dolphin grid for ``height``.
     dem_datum : {'ellipsoid', 'geoid', 'unknown'}
@@ -704,7 +785,6 @@ def build_opera(
         float64 perpendicular baseline per ``products.date12``: ``b[sec] - b[ref]`` with ``b``
         the orbit Bperp series relative to the first date.
     """
-    import h5py
     from mintpy.objects import sensor
     from mintpy.utils import utils0 as ut
 
@@ -725,12 +805,30 @@ def build_opera(
     dates = products.dates
 
     # ------------------------------------------------------------------ CSLC files
-    files = _resolve_cslc_files(cslc_dir, dates, cfg["cslc_file_list"])
+    burst_files = _resolve_cslc_files(cslc_dir, dates, cfg["cslc_file_list"])
     cfg_sub = cfg.get("subdataset")
-    infos = {d: _read_cslc(files[d], cfg_sub) for d in dates}
-    summary = _check_consistency(infos, rec)
     ref_date = dates[0]
+    burst_infos, burst_summary = {}, {}
+    for by_date in burst_files.values():
+        per_date = {d: _read_cslc(by_date[d], cfg_sub) for d in dates}
+        burst = per_date[ref_date]["burst_id"]
+        burst_summary[burst] = _check_consistency(per_date, rec)
+        burst_infos[burst] = per_date
+    multi = len(burst_infos) > 1
+    if multi:
+        check_between_bursts(burst_infos, ref_date, MAX_SENSING_SPREAD_S, WAVELENGTH_TOL)
+    # single-valued metadata, orbits and Bperp come from the burst nearest to the scene centre
+    primary = primary_burst(burst_infos, ref_date, gt, (length, width), grid.epsg)
+    infos = burst_infos[primary]
+    files = {d: infos[d]["path"] for d in dates}
     ref = infos[ref_date]
+    summary = burst_summary[primary]
+    if multi:
+        summary = {
+            **summary,
+            "sensing_mid_spread_s": max(v["sensing_mid_spread_s"] for v in burst_summary.values()),
+            "platforms": sorted({p for v in burst_summary.values() for p in v["platforms"]}),
+        }
     pol_dataset = ref["polarisation_dataset"]
     if cfg_sub and pol_dataset is not None and Path(str(cfg_sub)).name != pol_dataset:
         raise ValueError(
@@ -744,6 +842,10 @@ def build_opera(
     odd = sorted({infos[d]["platform"] for d in dates if not is_sentinel1(infos[d]["platform"])})
     if odd:
         findings.append(f"platform {', '.join(odd)} is not Sentinel-1")
+    if multi:
+        findings.append(
+            f"{len(burst_infos)} bursts stitched into one grid ({', '.join(sorted(burst_infos))})"
+        )
     gate_untested(rec, findings, allow_untested)
     if ref["epsg"] != grid.epsg:
         raise ValueError(f"CSLC EPSG {ref['epsg']} != Dolphin raster EPSG {grid.epsg}")
@@ -754,34 +856,34 @@ def build_opera(
     m = re.search(r"iw(\d)$", ref["burst_id"])
     swath = m.group(1) if m else None
     sw_key = f"IW{swath}" if swath else None
+    swaths = [swath] if swath else []
+    if multi:
+        swaths = sorted({b[-1] for b in burst_infos if re.search(r"iw\d$", b)})
 
     # ------------------------------------------------------------------ static layers
-    static_identity = read_static_identity(static_file)
-    unconfirmed = check_static_identity(static_identity, ref, static_file)
-    with h5py.File(static_file, "r") as f:
-        sx_c = np.asarray(f["/data/x_coordinates"][()], dtype=float)
-        sy_c = np.asarray(f["/data/y_coordinates"][()], dtype=float)
-        s_epsg = int(f["/data/projection"][()])
-        if s_epsg != ref["epsg"]:
-            raise ValueError(f"static EPSG {s_epsg} != CSLC EPSG {ref['epsg']}")
-        if (sy_c.size, sx_c.size) != ref["shape"]:
-            raise ValueError(f"static grid {(sy_c.size, sx_c.size)} != CSLC grid {ref['shape']}")
-        if not (
-            np.isclose(sx_c[0], ref["x_first"], rtol=0, atol=1e-6)
-            and np.isclose(sx_c[-1], ref["x_last"], rtol=0, atol=1e-6)
-            and np.isclose(sy_c[0], ref["y_first"], rtol=0, atol=1e-6)
-            and np.isclose(sy_c[-1], ref["y_last"], rtol=0, atol=1e-6)
-        ):
-            raise ValueError("static layer coordinates differ from the CSLC grid")
-        if not (
-            np.allclose(np.diff(sx_c), ref["x_spacing"], rtol=0, atol=1e-6)
-            and np.allclose(np.diff(sy_c), ref["y_spacing"], rtol=0, atol=1e-6)
-        ):
-            raise ValueError("static layer coordinates are not uniformly spaced like the CSLC grid")
-        offset = static_offset(sx_c, sy_c, gt, (sy, sx))
-        east = slice_static(f["/data/los_east"], offset, (sy, sx), (length, width))
-        north = slice_static(f["/data/los_north"], offset, (sy, sx), (length, width))
-        lmask = slice_static(f["/data/layover_shadow_mask"], offset, (sy, sx), (length, width))
+    statics = match_static_files(static_files(static_file), burst_infos, ref_date)
+    layers, burst_static = {}, {}
+    for burst, path in statics.items():
+        layers[burst], burst_static[burst] = _read_static(
+            path, burst_infos[burst][ref_date], gt, (sy, sx), (length, width), partial=multi
+        )
+    static_file = statics[primary]
+    static_identity = burst_static[primary]["identity"]
+    unconfirmed = sorted({k for v in burst_static.values() for k in v["unconfirmed"]})
+    offset = burst_static[primary]["offset"]
+    if multi:
+        (east, north, lmask), burst_overlap = mosaic_static(layers, (length, width))
+        for burst, info in burst_static.items():
+            shift = [int(o) % s for o, s in zip(info["offset"], (sx, sy))]
+            if any(shift):
+                logger.warning(
+                    "burst %s starts %s full-resolution pixels off the Dolphin grid; Dolphin "
+                    "resampled its phase by that fraction of a pixel",
+                    burst,
+                    tuple(shift),
+                )
+    else:
+        east, north, lmask = layers[primary]
 
     inc, az, valid = angles_from_los(east, north, lmask)
     n_valid = int(valid.sum())
@@ -838,7 +940,10 @@ def build_opera(
     except ValueError as exc:
         raise ValueError(f"reference date {ref_date}: scene centre: {exc}") from exc
     epoch_ref = ref["orbit_epoch"]
-    mid_ref = ref["sensing_start"] + (ref["sensing_stop"] - ref["sensing_start"]) / 2
+    # sensing interval of the reference date over every burst (one burst: its own interval)
+    ref_starts = [v[ref_date]["sensing_start"] for v in burst_infos.values()]
+    ref_stops = [v[ref_date]["sensing_stop"] for v in burst_infos.values()]
+    mid_ref = min(ref_starts) + (max(ref_stops) - min(ref_starts)) / 2
     zd_utc = epoch_ref + dt.timedelta(seconds=t_zd)
     zd_offset = (zd_utc - mid_ref).total_seconds()
     if abs(zd_offset) > 5.0:
@@ -894,26 +999,27 @@ def build_opera(
         f"/identification/look_direction = {look}",
     )
     rec.set("relative_orbit", ref["track"], csrc, "/identification/track_number")
-    if swath is not None:
+    if swaths:
         rec.set(
             "beam_mode",
             "IW",
             "derived",
-            f"OPERA CSLC-S1 products are Interferometric Wide; burst id {ref['burst_id']}; "
+            f"OPERA CSLC-S1 products are Interferometric Wide; {burst_label(burst_infos)}; "
             "read by save_hdfeos5",
         )
         rec.set(
             "beam_swath",
-            swath,
+            "".join(swaths),
             csrc,
-            f"digit of /identification/burst_id suffix ({ref['burst_id']}); MintPy stores the "
-            "swath number (save_hdfeos5.py int(beam_swath))",
+            f"digit of /identification/burst_id suffix ({burst_label(burst_infos, bare=True)}); "
+            "MintPy stores the swath number (save_hdfeos5.py int(beam_swath))",
         )
     rec.set(
         "CENTER_LINE_UTC",
         center_line_utc,
         csrc,
-        f"seconds of day of the mid of sensing_start/stop, reference date {ref_date}",
+        f"seconds of day of the mid of sensing_start/stop, reference date {ref_date}"
+        + (f", first start to last stop of {len(burst_infos)} bursts" if multi else ""),
     )
     rec.set("X_FIRST", x_first, "raster", "Dolphin unw geotransform, upper-left pixel corner")
     rec.set("Y_FIRST", y_first, "raster", "Dolphin unw geotransform, upper-left pixel corner")
@@ -941,10 +1047,10 @@ def build_opera(
     )
     rec.set(
         "STARTING_RANGE",
-        ref["starting_range"],
+        min(v[ref_date]["starting_range"] for v in burst_infos.values()),
         csrc,
         _IB + "starting_range: first sample of the radar-coded burst, no meaning on the "
-        "geocoded grid",
+        "geocoded grid" + (" (smallest of the bursts)" if multi else ""),
     )
     rec.set("HEIGHT", height_sat, "orbit", f"mean orbit radius {r_orbit:.1f} m - EARTH_RADIUS")
     rec.set("EARTH_RADIUS", EARTH_RADIUS, "derived", "MintPy default (mintpy.constants)")
@@ -1077,18 +1183,22 @@ def build_opera(
     }
 
     # ------------------------------------------------------------------ Bperp
-    lon_b, lat_b = ref["center_lonlat"]
+    if multi:
+        lat_b, lon_b, target_name = lat_c, lon_c, "centre of the stitched grid"
+    else:
+        lon_b, lat_b = ref["center_lonlat"]
+        target_name = "input_burst_metadata/center"
     h_b = sample_dem_height(dem_file, lon_b, lat_b, grid.epsg, georef=dem_georef)
     if np.isfinite(h_b):
-        bperp_note = "DEM height at input_burst_metadata/center"
+        bperp_note = f"DEM height at {target_name}"
     else:
         h_b = 0.0
-        bperp_note = "DEM has no height at the burst centre: 0 m used"
+        bperp_note = f"DEM has no height at the {'scene' if multi else 'burst'} centre: 0 m used"
         rec.set(
             "BPERP_TARGET_HEIGHT",
             0.0,
             "fallback",
-            "DEM has no height at input_burst_metadata/center",
+            f"DEM has no height at {target_name}",
             mintpy=False,
         )
     bperp_target = llh_to_ecef(lat_b, lon_b, h_b)
@@ -1119,13 +1229,13 @@ def build_opera(
             "lat": lat_b,
             "lon": lon_b,
             "height_m": h_b,
-            "note": f"{bperp_note} (input_burst_metadata/center)",
+            "note": f"{bperp_note} ({target_name})",
         },
     }
     rec.extras["acquisition"] = {
         "source": "opera",
         "relative_orbit": ref["track"],
-        "subswaths": [sw_key] if sw_key else [],
+        "subswaths": [f"IW{s}" for s in swaths],
         "pass_direction": ref["pass_direction"],
         "platform": summary["platforms"],
         "reference_date": ref_date,
@@ -1138,7 +1248,8 @@ def build_opera(
             "STATIC_IDENTITY",
             "unconfirmed",
             "fallback",
-            f"{Path(static_file).name} carries no /identification/{', '.join(unconfirmed)}; "
+            f"{', '.join(v.name for v in statics.values())} "
+            f"carries no /identification/{', '.join(unconfirmed)}; "
             "that part of the static layer's identity could not be compared with the CSLC stack",
             mintpy=False,
         )
@@ -1189,6 +1300,18 @@ def build_opera(
         "invalid_pixel_rule": "NaN, los_east==0 and los_north==0, or mask==127 -> inc, az, "
         "slantRangeDistance = 0",
     }
+    if multi:
+        rec.extras["opera"]["primary_burst"] = primary
+        rec.extras["opera"]["bursts"] = {
+            b: {
+                "cslc_files": {d: str(burst_infos[b][d]["path"]) for d in dates},
+                "static_file": burst_static[b]["file"],
+                "static_offset_xy": list(burst_static[b]["offset"]),
+                "static_identity": burst_static[b]["identity"],
+            }
+            for b in sorted(burst_infos)
+        }
+        rec.extras["opera"]["burst_overlap"] = burst_overlap
     if dem_datum == "geoid":
         logger.info(
             "DEM datum 'geoid': heights are stored unchanged; the Bperp and slant-range targets "

@@ -99,12 +99,24 @@ Every geometry layer is read at the position of the phase sample, for any stride
 
 The CSLC raster is named after its polarisation (`/data/VV`, `/data/HH`, ...); the loader finds the dataset by name and compares it with `input_burst_metadata/polarization` and with the Dolphin `input_options.subdataset`. The grid size comes from `/data/x_coordinates` and `/data/y_coordinates`. The polarisation is recorded in `extras.opera.polarisation`. A CSLC that holds several polarisation datasets is read through the one the Dolphin `subdataset` names (`extras.opera.polarisation.selected_by`); without a matching `subdataset` the load stops. The `subdataset` check runs before any other reading of the side data. The STATIC file is checked against the CSLC stack: `burst_id` and `track_number` under `/identification` must be equal, otherwise the load stops (the mission or platform is not compared: one STATIC product serves the CSLC files of every Sentinel-1 unit) (`extras.opera.static_identity`). `validate` reads the STATIC file again (`geometry.static_identity`).
 
+## Several bursts (OPERA)
+
+| Item | Value for a run over several bursts |
+|---|---|
+| orbits, `HEADING`, `PLATFORM`, wavelength, spacings | burst nearest to the grid centre (`extras.opera.primary_burst`) |
+| `CENTER_LINE_UTC` | middle of the time from the first `sensing_start` to the last `sensing_stop` of the reference date |
+| `STARTING_RANGE` | smallest value of the bursts |
+| `beam_swath` | the swath digits joined, for example `12` for IW1 and IW2 (as MintPy's `prep_hyp3.py`) |
+| incidence, azimuth, shadow mask | STATIC layers of all bursts, pasted in burst order |
+
+`extras.opera.bursts` lists the CSLC files, the STATIC file, its identity and its offset for each burst.
+
 ## Perpendicular baseline
 
 | Input | Source |
 |---|---|
 | ISCE2 | topsStack baseline files read with MintPy's `read_baseline_timeseries`; pair value is `mean(secondary) - mean(reference)`. A missing date is an error, never a zero. |
-| OPERA | orbit state vectors of each CSLC: Hermite interpolation, zero-Doppler time by Newton iteration, ISCE2 topsStack sign convention (`orbit.py`). The target is the burst centre `input_burst_metadata/center` at the DEM height there; 0 m with a `BPERP_TARGET_HEIGHT` `fallback` entry when the DEM has no height there. |
+| OPERA | orbit state vectors of each CSLC: Hermite interpolation, zero-Doppler time by Newton iteration, ISCE2 topsStack sign convention (`orbit.py`). The target is the burst centre `input_burst_metadata/center` at the DEM height there; 0 m with a `BPERP_TARGET_HEIGHT` `fallback` entry when the DEM has no height there. For a run over several bursts the target is the centre of the stitched grid. |
 
 ## Other manifest sections
 

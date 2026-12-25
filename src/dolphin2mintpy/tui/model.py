@@ -29,7 +29,7 @@ FIELD_HELP = {
     "geom_dir": "Folder with hgt.rdr, lat.rdr, lon.rdr, los.rdr; empty: default search",
     "baseline_dir": "Folder with the Bperp pair files; empty: default search",
     "cslc_dir": "Folder with the CSLC-S1 .h5 files that Dolphin read",
-    "static": "The CSLC-S1-STATIC .h5 file of the burst",
+    "static": "The CSLC-S1-STATIC .h5 file; several bursts: the folder with one per burst",
     "dem": "Height raster used for the run (Dolphin does not store it)",
 }
 
