@@ -776,21 +776,28 @@ def _check_heading(ctx) -> dict:
     )
 
 
-def _static_diagonal(inp) -> float:
-    """Ground diagonal in metres of the OPERA static layer grid; 0.0 when it cannot be read."""
-    static = inp.get("static_file")
-    if not static or not Path(static).is_file():
+def _static_diagonal(inp, bursts=None) -> float:
+    """Ground diagonal in metres of the OPERA static layers; 0.0 when they cannot be read.
+
+    Several ``bursts`` (:func:`dolphin2mintpy.independent_bursts.recorded_bursts`) count together.
+    """
+    files = [b["static_file"] for b in (bursts or {}).values()] or [inp.get("static_file")]
+    if not all(p and Path(p).is_file() for p in files):
         return 0.0
+    xs, ys = [], []
     try:
         import h5py
 
-        with h5py.File(static, "r") as f:
-            x, y = f["data/x_coordinates"], f["data/y_coordinates"]
-            if x.shape[0] < 2 or y.shape[0] < 2:
-                return 0.0
-            return float(np.hypot(abs(float(x[-1]) - float(x[0])), abs(float(y[-1]) - float(y[0]))))
+        for path in files:
+            with h5py.File(path, "r") as f:
+                x, y = f["data/x_coordinates"], f["data/y_coordinates"]
+                if x.shape[0] < 2 or y.shape[0] < 2:
+                    return 0.0
+                xs += [float(x[0]), float(x[-1])]
+                ys += [float(y[0]), float(y[-1])]
     except (OSError, KeyError, ValueError):
         return 0.0
+    return float(np.hypot(max(xs) - min(xs), max(ys) - min(ys)))
 
 
 def _slant_range_tol(max_range: float) -> float:
@@ -870,7 +877,10 @@ def _check_slant_range(ctx) -> dict:
         diag = float(np.hypot(width * abs(dx), length * abs(dy)))
         # A bounds-cropped Dolphin grid need not touch the burst's near range; the static layer
         # (which spans the whole burst) then sets the extent.
-        diag = max(diag, _static_diagonal(manifest_inputs(ctx.manifest)))
+        from dolphin2mintpy.independent_bursts import recorded_bursts
+
+        bursts = recorded_bursts(ctx.manifest)
+        diag = max(diag, _static_diagonal(manifest_inputs(ctx.manifest), bursts))
         upper = near + diag + hspan + abs(dr)
     status = PASS if (smin >= near - abs(dr) and smax > smin) else FAIL
     if upper is not None and smax > upper:

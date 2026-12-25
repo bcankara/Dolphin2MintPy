@@ -176,7 +176,7 @@ def suggest_fields(source: str, cslc_file_list: list[str], work_dir=None) -> dic
             out["cslc_dir"] = str(cslc_dir)
             for where in (cslc_dir, cslc_dir.parent / "static", cslc_dir / "static"):
                 if where.is_dir():
-                    found = [p for p in where.glob("*.h5") if "static" in p.name.lower()]
+                    found = [p for p in _visible(where.glob("*.h5")) if "static" in p.name.lower()]
                     if found:
                         # several bursts: the directory with one STATIC file per burst
                         out["static"] = str(found[0] if len(found) == 1 else where)
@@ -399,7 +399,7 @@ def check_path(name: str, value: str) -> FieldCheck:
         return FieldCheck(OK)
     if name == "static" and path.is_dir():
         # one STATIC file per burst
-        if any("static" in p.name.lower() for p in path.glob("*.h5")):
+        if any("static" in p.name.lower() for p in _visible(path.glob("*.h5"))):
             return FieldCheck(OK)
         return FieldCheck(ERROR, "No *STATIC*.h5 file in this directory")
     if not path.is_file():

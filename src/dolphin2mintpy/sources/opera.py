@@ -878,7 +878,7 @@ def build_opera(
             if any(shift):
                 logger.warning(
                     "burst %s starts %s full-resolution pixels off the Dolphin grid; Dolphin "
-                    "resampled its phase by that fraction of a pixel",
+                    "pasted its phase at the nearest output pixel, up to half a pixel off",
                     burst,
                     tuple(shift),
                 )
