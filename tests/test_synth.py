@@ -86,7 +86,7 @@ def test_isce_geometry_readable_with_mintpy_decimation(radar):
 def test_hgt_decimation_index_is_centre(radar):
     syn, isce = radar
     h = synth.decimate(isce.truth["hgt"], 3, 9, syn.out_shape)
-    assert h[0, 0] == 1000 * 1 + 4 and h[2, 3] == 1000 * 7 + 31
+    assert h[0, 0] == 100 * 1 + 4 and h[2, 3] == 100 * 7 + 31
 
 
 def test_baselines_readable(radar):

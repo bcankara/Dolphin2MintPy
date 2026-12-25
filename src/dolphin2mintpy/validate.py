@@ -75,6 +75,11 @@ MINTPY_MASK_MAX_PIXELS = 50_000_000
 HEADING_TOL_PASS = 1.0  # degrees, after the meridian-convergence correction
 HEADING_TOL_FAIL = 3.0  # WARN up to here, FAIL beyond
 HEADING_SAMPLE = 20_000  # valid pixels used to average the convergence
+# m; Dolphin fills c / 5.405 GHz, CSLC / ISCE XML hold it rounded to 8 decimals. 1e-8 m is 2e-7
+# relative, no effect on displacement.
+WAVELENGTH_TOL = 1e-8
+# m; terrain lies between the Dead Sea shore and Everest (undeclared DEM voids do not)
+HEIGHT_RANGE = (-500.0, 9000.0)
 SOURCE_SAMPLE_SEED = 20241124
 SOURCE_SAMPLE_SIZE = 2000
 SOURCE_ANGLE_TOL = 1e-4  # degrees
@@ -536,7 +541,7 @@ def _check_wavelength(ctx) -> dict:
         )
     if got is None:
         return _rec("meta.wavelength", FAIL, None, exp, "WAVELENGTH missing in stack")
-    ok = abs(got - exp) <= 1e-9 * max(1.0, abs(exp))
+    ok = abs(got - exp) <= WAVELENGTH_TOL
     return _rec("meta.wavelength", PASS if ok else FAIL, got, exp, "stack vs dolphin_config.yaml")
 
 
@@ -648,6 +653,28 @@ def _check_geometry_files(ctx) -> dict:
         {"file": ctx.geom_path.name, "datasets": {n: list(ctx.gshape[n]) for n in ctx.gnames}},
         {"shape": [length, width], "required": "height"},
         "; ".join(problems) or "all datasets match LENGTH/WIDTH; stack and geometry attrs agree",
+    )
+
+
+def _check_height_range(ctx) -> dict:
+    name = "geometry.height_range"
+    h = None if ctx.geom_path is None else ctx.geom("height")
+    if h is None:
+        return _na(name, "no height layer")
+    h = h[np.isfinite(h)]
+    if not h.size:
+        return _na(name, "height has no finite value")
+    lo, hi = HEIGHT_RANGE
+    measured = {"min": float(h.min()), "max": float(h.max())}
+    ok = measured["min"] >= lo and measured["max"] <= hi
+    return _rec(
+        name,
+        PASS if ok else FAIL,
+        measured,
+        {"min": f">= {lo:.0f} m", "max": f"<= {hi:.0f} m"},
+        "height is within the terrain range"
+        if ok
+        else "not terrain heights: most likely DEM voids without a NoData tag",
     )
 
 
@@ -1452,7 +1479,7 @@ def _isce2_input_trace(ctx, inp):
     traces, missing = [], 0
     for f in files:
         p = Path(f)
-        cands = [p] if p.is_absolute() else [p, *(r / p for r in roots)]
+        cands = [p] if p.is_absolute() else [*(r / p for r in roots), p]
         found = next((c for c in cands if c.exists()), None)
         if found is None:
             missing += 1
@@ -3062,6 +3089,7 @@ def validate(
         ("meta.date_order", _check_dates),
         ("meta.bperp_closure", _check_bperp),
         ("geometry.shapes", _check_geometry_files),
+        ("geometry.height_range", _check_height_range),
         ("geometry.azimuth_ne_incidence", _check_az_ne_inc),
         ("meta.heading_vs_azimuth", _check_heading),
         ("meta.slant_range", _check_slant_range),

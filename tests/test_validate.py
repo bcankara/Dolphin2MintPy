@@ -267,6 +267,18 @@ class TestCorrectStack:
         for c in rep["checks"]:
             assert set(c) == {"name", "status", "measured", "expected", "detail"}
 
+    def test_dolphin_default_wavelength_passes(self, good, tmp_path):
+        kind, syn, work = good
+        dolphin = tmp_path / "dolphin"
+        shutil.copytree(syn.work_dir, dolphin)
+        cfg = dolphin / "dolphin_config.yaml"
+        txt = cfg.read_text()
+        assert "0.05546576" in txt
+        # dolphin/constants.py SENTINEL_1_WAVELENGTH; the stack holds the CSLC / XML value
+        cfg.write_text(txt.replace("0.05546576", repr(299_792_458 / 5.405e9)))
+        c = _by_name(val.validate(dolphin, work))["meta.wavelength"]
+        assert c["status"] == "PASS", c
+
     def test_counts_are_real(self, good):
         kind, syn, work = good
         rep = _by_name(val.validate(syn.work_dir, work))
@@ -370,6 +382,19 @@ class TestCorruptions:
             with h5py.File(work / "inputs" / name, "r+") as f:
                 f.attrs["WAVELENGTH"] = "0.0555"
         _fails(val.validate(syn.work_dir, work), "meta.wavelength")
+
+    @pytest.mark.parametrize("value", [-20000.0, 20000.0])
+    def test_height_out_of_range(self, good, tmp_path, value):
+        kind, syn, work = _corrupt(good, tmp_path)
+        path = work / "inputs" / ("geometryGeo.h5" if kind == "geo" else "geometryRadar.h5")
+        name = "geometry.height_range"
+        assert _by_name(val.validate(syn.work_dir, work))[name]["status"] == "PASS"
+        with h5py.File(path, "r+") as f:
+            f["height"][3, 4] = value
+        _fails(val.validate(syn.work_dir, work), name)
+        with h5py.File(path, "r+") as f:
+            del f["height"]
+        assert _by_name(val.validate(syn.work_dir, work))[name]["status"] == "N/A"
 
     def test_shifted_geometry(self, good, tmp_path):
         kind, syn, work = _corrupt(good, tmp_path)

@@ -9,7 +9,7 @@
   ],
   "summary": {
     "status": "PASS",
-    "n_pass": 38,
+    "n_pass": 39,
     "n_warn": 0,
     "n_fail": 0,
     "n_info": 4,
@@ -33,6 +33,7 @@
     "meta.date_order": "PASS",
     "meta.bperp_closure": "PASS",
     "geometry.shapes": "PASS",
+    "geometry.height_range": "PASS",
     "geometry.azimuth_ne_incidence": "PASS",
     "meta.heading_vs_azimuth": "PASS",
     "meta.slant_range": "PASS",

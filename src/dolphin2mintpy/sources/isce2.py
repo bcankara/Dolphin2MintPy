@@ -25,7 +25,7 @@ from typing import NamedTuple
 import numpy as np
 
 from dolphin2mintpy.dolphin_io import Products, find_products, grid_info, read_dolphin_config
-from dolphin2mintpy.geometry import is_sentinel1
+from dolphin2mintpy.geometry import check_height_range, is_sentinel1
 from dolphin2mintpy.manifest import MetaRecorder, gate_untested
 from dolphin2mintpy.sources.isce_xml import read_isce_xml_metadata, read_spacecraft_name
 
@@ -57,7 +57,9 @@ _REQUIRED_META = (
     "HEIGHT",
 )
 
-WAVELENGTH_TOL = 1e-9
+# Dolphin fills c / 5.405 GHz, the ISCE XML holds it rounded to 8 decimals; 1e-8 m is 2e-7
+# relative, no effect on displacement.
+WAVELENGTH_TOL = 1e-8
 # azimuthAngle is measured at each pixel, HEADING at the scene centre; the heading check below
 # subtracts the meridian convergence (same function as ``validate``, meta.heading_vs_azimuth) and
 # warns above this residual, the limit where validate stops passing.
@@ -182,9 +184,9 @@ def detect_src_offset(vrt_path) -> tuple[int, int]:
 
 
 def _resolve_input(path: str, roots: list[Path]) -> Path | None:
-    """First existing candidate of ``path`` (as given, then relative to ``roots``)."""
+    """First existing candidate of ``path`` (relative to ``roots``, then to the current dir)."""
     p = Path(path)
-    cands = [p] if p.is_absolute() else [p, *(r / p for r in roots)]
+    cands = [p] if p.is_absolute() else [*(r / p for r in roots), p]
     for c in cands:
         if c.exists():
             return c
@@ -389,6 +391,12 @@ def _read_geometry(geom_dir: Path, out_shape, strides, offset, in_shape=None) ->
             shadow_values = {int(v): int(c) for v, c in zip(vals, counts)}
             data = data != 0  # MintPy rule: any non-zero ISCE flag (1 shadow, 2 layover, 3 both)
         geom[ds] = data
+    check_height_range(
+        geom["height"],
+        str(files["hgt"]),
+        "Declare the void value in the DEM ('gdal_edit.py -a_nodata -32768 <dem>'), fill the "
+        "voids and rerun the ISCE2 geometry step: ISCE2 reads voids as terrain.",
+    )
 
     info = {
         "extension": ext,

@@ -26,6 +26,7 @@ import numpy as np
 from dolphin2mintpy.constants import EARTH_RADIUS
 from dolphin2mintpy.dolphin_io import Products, find_products, grid_info, read_dolphin_config
 from dolphin2mintpy.geometry import (
+    check_height_range,
     corner_refs,
     is_sentinel1,
     sample_shift,
@@ -82,8 +83,9 @@ DEM_NAN_ERROR_FRACTION = 0.05
 BURST_CHANGE_MSG = (
     "every date of a burst must come from the same burst id (one CSLC file per burst and date)"
 )
-#: ``WAVELENGTH`` of the CSLC vs Dolphin config tolerance (m).
-WAVELENGTH_TOL = 1e-9
+#: ``WAVELENGTH`` of the CSLC vs Dolphin config tolerance (m). Dolphin fills c / 5.405 GHz, the
+#: CSLC holds it rounded to 8 decimals; 1e-8 m is 2e-7 relative, no effect on displacement.
+WAVELENGTH_TOL = 1e-8
 #: layover_shadow_mask codes: 1 shadow, 2 layover, 3 both -> bad (MintPy shadowMask = True).
 SHADOW_CODES = (1, 2, 3)
 MASK_NODATA = 127
@@ -922,6 +924,11 @@ def build_opera(
     nan_h = np.isnan(height)
     if nan_h.all():
         raise ValueError(f"DEM {dem_file} does not cover the Dolphin grid (all NaN after warp)")
+    check_height_range(
+        height,
+        f"DEM {dem_file}",
+        "Declare the void value, e.g. 'gdal_edit.py -a_nodata -32768 <dem>', and load again.",
+    )
     n_nan = int(nan_h.sum())
     n_nan_valid = int((nan_h & valid).sum())
     dem_nan_fraction = n_nan_valid / n_valid
