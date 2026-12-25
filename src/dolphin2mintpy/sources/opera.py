@@ -532,6 +532,31 @@ def _read_cslc(path: Path, subdataset=None) -> dict:
         }
 
 
+def _solid_earth_tides(files: dict) -> dict | None:
+    """The solid Earth tide flags the CSLC products record; None unless every file has both."""
+    import h5py
+
+    group = "/metadata/processing_information/parameters/"
+    keys = [f"{d}_solid_earth_tides_applied" for d in ("los", "azimuth")]
+    count = dict.fromkeys(keys, 0)
+    for path in files.values():
+        with h5py.File(path, "r") as f:
+            if not all(group + k in f for k in keys):
+                return None
+            for k in keys:
+                count[k] += bool(f[group + k][()])
+    los, az, n = count[keys[0]], count[keys[1]], len(files)
+    return {
+        "n_dates": n,
+        **{f"{k}_dates": v for k, v in count.items()},
+        "note": (
+            f"{los} of {n} CSLC files record {keys[0]} = True and {az} record {keys[1]} = True. "
+            "The solid Earth tide step of MintPy 1.6.4 (mintpy.solidEarthTides, default no) "
+            "subtracts a PySolid tide from the time series and does not read these flags."
+        ),
+    }
+
+
 def _tod_seconds(d: dt.datetime) -> float:
     return d.hour * 3600 + d.minute * 60 + d.second + d.microsecond * 1e-6
 
@@ -1189,6 +1214,9 @@ def build_opera(
         "invalid_pixel_rule": "NaN, los_east==0 and los_north==0, or mask==127 -> inc, az, "
         "slantRangeDistance = 0",
     }
+    tides = _solid_earth_tides({d: files[d] for d in dates})
+    if tides:
+        rec.extras["opera"]["solid_earth_tides"] = tides
     if dem_datum == "geoid":
         logger.info(
             "DEM datum 'geoid': heights are stored unchanged; the Bperp and slant-range targets "
