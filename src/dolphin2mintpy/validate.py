@@ -31,6 +31,7 @@ import importlib.util
 import io
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -2803,6 +2804,56 @@ def _check_unrecorded_attributes(ctx) -> dict:
     return _rec(name, FAIL if consumed else WARN, measured, expected, "; ".join(parts))
 
 
+def _same_value(have, want) -> bool:
+    """An HDF5 attribute against its manifest value: as numbers when both are, else as text."""
+    if isinstance(want, list):
+        want = ",".join(str(v) for v in want)
+    try:
+        a, b = float(have), float(want)
+    except (TypeError, ValueError):
+        return str(have) == str(want)
+    return math.isclose(a, b, rel_tol=1e-12, abs_tol=0.0) or (math.isnan(a) and math.isnan(b))
+
+
+def _check_manifest_values(ctx) -> dict:
+    """Every attribute the loader wrote is still in both files with the recorded value.
+
+    The loader writes the manifest fields that are exported to MintPy (all but
+    ``_MANIFEST_ONLY_KEYS``) into ``ifgramStack.h5`` and the geometry file; only ``FILE_TYPE``
+    differs between the two, and it is forced by the writer. MintPy adds attributes of its own
+    (``REF_*``, ``mintpy.*``) but rewrites none of these.
+    """
+    name = "meta.manifest_values"
+    man = ctx.manifest
+    if man is None:
+        return _rec(
+            name, WARN, None, None, "metadata_manifest.json missing; values cannot be compared"
+        )
+    fields = man.get("fields") or {}
+    keys = sorted(set(fields) - _MANIFEST_ONLY_KEYS - {"FILE_TYPE"})
+    files = [("ifgramStack.h5", ctx.attrs)]
+    if ctx.geom_path is not None:
+        files.append(("geometry", ctx.gattrs))
+    found, parts = {}, []
+    for label, attrs in files:
+        for k in keys:
+            want = fields[k].get("value")
+            if k not in attrs:
+                parts.append(f"{label}: {k} missing")
+            elif not _same_value(attrs[k], want):
+                parts.append(f"{label}: {k} = {attrs[k]}, manifest {want}")
+            else:
+                continue
+            found.setdefault(label, {})[k] = {"file": attrs.get(k), "manifest": want}
+    return _rec(
+        name,
+        FAIL if parts else PASS,
+        {"n_attributes": len(keys), "differences": found},
+        {"differences": 0},
+        "; ".join(parts) or "every recorded attribute has its manifest value",
+    )
+
+
 def _check_unw0_cc_positive(ctx, accs) -> dict:
     name = "info.unw_zero_conncomp_positive"
     per = (accs or {}).get("_unw0_cc_pos")
@@ -2995,6 +3046,7 @@ def validate(
     checks += _safe("geometry.latlon_complete", _check_latlon_complete, ctx, accs)
     checks += _safe("manifest.fallbacks", _check_manifest_fallbacks, ctx)
     checks += _safe("meta.unrecorded_attributes", _check_unrecorded_attributes, ctx)
+    checks += _safe("meta.manifest_values", _check_manifest_values, ctx)
     checks += _safe("geometry.nan_on_valid_phase", _check_geometry_nan, ctx, accs)
     checks += _safe("mintpy.check_loaded_dataset", _check_loaded_dataset, ctx)
     return _finish(info, checks, report_path)
