@@ -26,6 +26,19 @@ In an environment where MintPy already runs, `pip install .` from the clone is e
 
 Computational requirements: `load` reads the Dolphin products block by block. For the one-year Sentinel-1 stacks of the article (31 to 32 dates, 87 to 90 interferograms), its peak memory was 992 to 3,161 MiB, and the interferogram stack file it writes took 2.0 GB (radar geometry) to 7.4 to 8.5 GB (geocoded UTM grids) of disk space.
 
+## Development version
+
+The `main` branch holds the released version 1.0.0, which is the version of the article and of the Zenodo archive. Work on the next version (1.1.0) is on the [`develop`](https://github.com/bcankara/Dolphin2MintPy/tree/develop) branch: bug fixes and new functions that pass the test suite but are not released yet. The section "Unreleased" of its [changelog](https://github.com/bcankara/Dolphin2MintPy/blob/develop/CHANGELOG.md) lists them. To use it, in the environment from Installation:
+
+```bash
+git clone -b develop https://github.com/bcankara/Dolphin2MintPy.git
+cd Dolphin2MintPy
+pip install --no-deps -e .
+dolphin2mintpy --version   # 1.1.0.dev0
+```
+
+The content of `develop` can change without notice, so use the released version for published results. Pull requests go to `develop`; it is merged into `main` when a version is released.
+
 ## Quick test
 
 The example in [examples/demo](examples/demo) builds a small synthetic Dolphin stack with a known velocity. It then runs `load`, `validate` and MintPy and compares the MintPy velocity with the known one. In the environment from Installation, from the repository root:
