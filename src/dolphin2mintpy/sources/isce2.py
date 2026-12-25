@@ -184,9 +184,9 @@ def detect_src_offset(vrt_path) -> tuple[int, int]:
 
 
 def _resolve_input(path: str, roots: list[Path]) -> Path | None:
-    """First existing candidate of ``path`` (as given, then relative to ``roots``)."""
+    """First existing candidate of ``path`` (relative to ``roots``, then to the current dir)."""
     p = Path(path)
-    cands = [p] if p.is_absolute() else [p, *(r / p for r in roots)]
+    cands = [p] if p.is_absolute() else [*(r / p for r in roots), p]
     for c in cands:
         if c.exists():
             return c

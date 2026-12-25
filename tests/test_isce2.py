@@ -5,16 +5,20 @@ package is not installed in the test environment. The real XML path is exercised
 against the real topsStack data (see the implementation report).
 """
 
+import os
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import synth
+import yaml
 
 pytest.importorskip("rasterio")
 pytest.importorskip("mintpy")
 
+from dolphin2mintpy import validate as val  # noqa: E402
 from dolphin2mintpy.manifest import MetaRecorder  # noqa: E402
 from dolphin2mintpy.sources import isce2  # noqa: E402
 
@@ -264,6 +268,35 @@ def test_hgt_outside_terrain_range_is_rejected(tmp_path, value):
     hgt.flush()
     with pytest.raises(ValueError, match="hgt.rdr.full: heights from .* to .* are outside"):
         isce2.build_isce2(syn.work_dir, iso.isce_dir, isce_meta=make_meta())
+
+
+def test_relative_inputs_resolve_against_work_dir_before_cwd(tmp_path, monkeypatch):
+    syn, iso = synth.build_radar_case(tmp_path / "case", src_offset=(9, 6))
+    cfg_path = syn.work_dir / "dolphin_config.yaml"
+    cfg = yaml.safe_load(cfg_path.read_text())
+    rel = [os.path.relpath(f, syn.work_dir) for f in cfg["cslc_file_list"]]
+    cfg["cslc_file_list"] = rel
+    cfg_path.write_text(yaml.safe_dump(cfg))
+    # another project with the same relative layout, cropped elsewhere, is the current directory
+    decoy = tmp_path / "other" / "work"
+    decoy.mkdir(parents=True)
+    (length, width), (full_length, full_width) = syn.in_shape, syn.full_shape
+    for f in rel:
+        (decoy / f).parent.mkdir(parents=True, exist_ok=True)
+        synth.write_slc_vrt(
+            decoy / f, (width, length), src_offset=(0, 0), full_xy=(full_width, full_length)
+        )
+    monkeypatch.chdir(decoy)
+    rec, _, _ = isce2.build_isce2(syn.work_dir, iso.isce_dir, isce_meta=make_meta())
+    assert rec.get("src_offset_x0y0") == [9, 6]
+    # validate traces the inputs with its own code
+    ctx = SimpleNamespace(
+        cfg={"cslc_file_list": rel},
+        prod=SimpleNamespace(work_dir=syn.work_dir),
+        dolphin_dir=syn.work_dir,
+        manifest=None,
+    )
+    assert val._isce2_input_trace(ctx, {})[0] == (9, 6)
 
 
 def test_wavelength_mismatch_raises(case):

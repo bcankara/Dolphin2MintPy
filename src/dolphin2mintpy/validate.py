@@ -1457,7 +1457,7 @@ def _isce2_input_trace(ctx, inp):
     traces, missing = [], 0
     for f in files:
         p = Path(f)
-        cands = [p] if p.is_absolute() else [p, *(r / p for r in roots)]
+        cands = [p] if p.is_absolute() else [*(r / p for r in roots), p]
         found = next((c for c in cands if c.exists()), None)
         if found is None:
             missing += 1
