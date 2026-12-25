@@ -1,7 +1,9 @@
-"""``network.pairs_complete``."""
+"""``network.pairs_complete`` and ``unwrap.closure``."""
 
 import shutil
 
+import h5py
+import numpy as np
 import pytest
 import yaml
 from test_validate import build_mintpy_dir
@@ -124,3 +126,51 @@ def test_bursts_are_grouped_and_the_first_date_of_a_name_counts(tmp_path):
     files += [name.format("292330", d) for d in DATES if d != DATES[1]]
     got = _expected(tmp_path, {"max_bandwidth": 1}, files)
     assert got == _idx((0, 1), (1, 2), (2, 3), (0, 2))
+
+
+# ----------------------------------------------------------------------------- unwrap.closure
+def _stack(path, pairs, layers):
+    with h5py.File(path, "w") as f:
+        f.create_dataset("unwrapPhase", data=np.asarray(layers, "f4"), chunks=(2, 8, 5))
+    return path, [tuple(p.split("_")) for p in pairs]
+
+
+PAIRS = ["20240101_20240113", "20240101_20240125", "20240113_20240125"]
+
+
+def test_closure_is_info_and_zero_on_a_consistent_stack(clean):
+    syn, work = clean
+    c = _by_name(val.validate(syn.work_dir, work))["unwrap.closure"]
+    assert c["status"] == "INFO", c
+    assert c["measured"]["worst_share"] == 0.0 and c["measured"]["triplets_checked"] >= 1
+
+
+def test_closure_counts_cycles_leaves_zeros_out_and_ignores_the_constant(tmp_path):
+    ab, bc = np.full((20, 10), 1.0), np.full((20, 10), 2.0)
+    ac = ab + bc + 2 * np.pi * 3  # one constant for the whole triplet
+    ac[:5] += 2 * np.pi  # a quarter of the pixels is one cycle off
+    ab[10:], ac[10:] = 0.0, 7.0  # zeros in one pair: left out
+    path, pairs = _stack(tmp_path / "s.h5", PAIRS, [ab, ac, bc])
+    status, measured, _, detail = stack_checks.closure(path, pairs)
+    assert status == "INFO" and measured["pixel_samples"] == 100
+    assert measured["median_share"] == measured["worst_share"] == 0.5
+    assert measured["worst_triplet"] == "20240101_20240113_20240125"
+    assert measured["triplets_with_constant_cycles"] == 1 and "50.00%" in detail
+
+
+def test_closure_checks_at_most_twenty_triplets(tmp_path):
+    dates = [f"202401{d:02d}" for d in range(1, 31)]
+    pairs = [f"{dates[i]}_{dates[j]}" for i in range(30) for j in (i + 1, i + 2) if j < 30]
+    path, date_pairs = _stack(tmp_path / "s.h5", pairs, np.ones((len(pairs), 9, 7)))
+    measured = stack_checks.closure(path, date_pairs)[1]
+    assert measured["triplets_in_stack"] == 28 and measured["triplets_checked"] == 20
+
+
+@pytest.mark.parametrize(
+    ("pairs", "value", "why"),
+    [(PAIRS[::2], 1.0, "no closed triplet"), (PAIRS, 0.0, "no sampled pixel")],
+)
+def test_closure_is_na_without_a_triplet_or_a_valid_pixel(tmp_path, pairs, value, why):
+    path, date_pairs = _stack(tmp_path / "s.h5", pairs, np.full((len(pairs), 9, 7), value))
+    status, measured, _, detail = stack_checks.closure(path, date_pairs)
+    assert status == "N/A" and measured is None and why in detail

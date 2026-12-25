@@ -9,11 +9,16 @@ import datetime as dt
 import re
 from pathlib import Path
 
-__all__ = ["pairs_complete"]
+import numpy as np
+
+__all__ = ["closure", "pairs_complete"]
 
 #: A burst id in an OPERA file name, the form Dolphin groups its inputs by.
 _BURST_RE = re.compile(r"t\d{3}[-_]\d{6}[-_]iw[1-3]", re.IGNORECASE)
 _DETAIL_PAIRS = 10  # pairs named in a detail text
+CLOSURE_TRIPLETS = 20  # at most this many, evenly spaced
+CLOSURE_ROWS = 200  # sampled rows of a layer
+CLOSURE_COLS = 1000  # sampled columns of a row, at most
 
 
 class _NotDerivableError(Exception):
@@ -114,3 +119,86 @@ def pairs_complete(dolphin_dir, cslc_files, date_pairs):
         )
     status = "WARN" if missing else "PASS"
     return status, measured, {"missing": []}, "; ".join(notes)
+
+
+def _triplets(date_pairs) -> list[tuple[int, int, int]]:
+    """Stack indices ``(ab, bc, ac)`` of every closed triplet of dates a < b < c."""
+    index = {p: i for i, p in enumerate(date_pairs)}
+    later: dict[str, list] = {}
+    for a, b in date_pairs:
+        later.setdefault(a, []).append(b)
+    return [
+        (index[a, b], index[b, c], index[a, c])
+        for a, b in sorted(index)
+        for c in sorted(later.get(b, []))
+        if (a, c) in index
+    ]
+
+
+def _sample_layers(stack_path, pairs) -> dict:
+    """``{pair index: unwrapPhase on a grid of rows and columns}``, never a whole layer."""
+    import h5py
+
+    with h5py.File(stack_path, "r") as f:
+        ds = f["unwrapPhase"]
+        length, width = ds.shape[1:]
+        rows = np.unique(np.linspace(0, length - 1, min(length, CLOSURE_ROWS)).round().astype(int))
+        step = max(1, -(-width // CLOSURE_COLS))
+        depth = ds.chunks[0] if ds.chunks else 1  # pairs that share a chunk are read together
+        out = {i: np.empty((len(rows), len(range(0, width, step)))) for i in pairs}
+        for band in sorted({i // depth for i in pairs}):
+            first = band * depth
+            for n, row in enumerate(rows):
+                block = ds[first : first + depth, int(row), :]
+                for i in pairs:
+                    if i // depth == band:
+                        out[i][n] = block[i - first, ::step]
+    return out
+
+
+def closure(stack_path, date_pairs):
+    """Share of pixels whose unwrapped-phase closure ``ab + bc - ac`` is not zero cycles.
+
+    Every interferogram is unwrapped from its own starting point, so a whole triplet can carry
+    one constant number of cycles. The most common number of each triplet is taken as that
+    constant and counted as zero.
+    """
+    triplets = _triplets(date_pairs)
+    if not triplets:
+        return "N/A", None, None, "the network has no closed triplet"
+    pick = np.unique(
+        np.linspace(0, len(triplets) - 1, min(len(triplets), CLOSURE_TRIPLETS)).round().astype(int)
+    )
+    used = [triplets[k] for k in pick]
+    data = _sample_layers(stack_path, sorted({i for t in used for i in t}))
+    shares, names, n_offset, n_pixels = [], [], 0, 0
+    for ab, bc, ac in used:
+        a, b, c = data[ab], data[bc], data[ac]
+        ok = np.isfinite(a + b + c) & (a != 0) & (b != 0) & (c != 0)
+        if not ok.any():
+            continue
+        cycles = np.rint((a[ok] + b[ok] - c[ok]) / (2 * np.pi))
+        values, counts = np.unique(cycles, return_counts=True)
+        common = values[counts.argmax()]
+        n_offset += int(common != 0)
+        n_pixels += int(ok.sum())
+        shares.append(float(np.mean(cycles != common)))
+        names.append("_".join((*date_pairs[ab], date_pairs[bc][1])))
+    if not shares:
+        return "N/A", None, None, "no sampled pixel is valid in all three pairs of a triplet"
+    worst = int(np.argmax(shares))
+    measured = {
+        "median_share": float(np.median(shares)),
+        "worst_share": shares[worst],
+        "worst_triplet": names[worst],
+        "triplets_checked": len(shares),
+        "triplets_in_stack": len(triplets),
+        "triplets_with_constant_cycles": n_offset,
+        "pixel_samples": n_pixels,
+    }
+    detail = (
+        f"share of sampled pixels with a non-zero closure: median {np.median(shares):.2%}, worst "
+        f"{shares[worst]:.2%} ({names[worst]}); the most common cycle number of each triplet "
+        "counts as zero; reported, not judged"
+    )
+    return "INFO", measured, None, detail

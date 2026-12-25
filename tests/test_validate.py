@@ -863,7 +863,7 @@ def test_info_checks_are_never_pass(good):
     rep = val.validate(syn.work_dir, work)
     info = [c for c in rep["checks"] if c["name"].startswith("info.")]
     assert info and all(c["status"] == "INFO" for c in info)
-    assert rep["summary"]["n_info"] == len(info)
+    assert rep["summary"]["n_info"] == sum(c["status"] == "INFO" for c in rep["checks"])
     assert val._rec("info.x", val.PASS)["status"] == "INFO"
 
 

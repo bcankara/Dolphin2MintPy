@@ -12,7 +12,7 @@
     "n_pass": 38,
     "n_warn": 0,
     "n_fail": 0,
-    "n_info": 2,
+    "n_info": 3,
     "n_na": 5,
     "exit_code": 0
   },
@@ -61,7 +61,8 @@
     "meta.unrecorded_attributes": "PASS",
     "geometry.nan_on_valid_phase": "PASS",
     "mintpy.check_loaded_dataset": "PASS",
-    "network.pairs_complete": "N/A"
+    "network.pairs_complete": "N/A",
+    "unwrap.closure": "INFO"
   },
   "velocity": {
     "truth_mm_per_yr_at_centre": -20.0,
