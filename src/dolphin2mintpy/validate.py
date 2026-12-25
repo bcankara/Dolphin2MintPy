@@ -612,6 +612,24 @@ def _check_bperp(ctx) -> dict:
     )
 
 
+def _written_geometry_datasets(ctx) -> list[str]:
+    """Geometry datasets the manifest says the loader wrote (``height`` is always required)."""
+    extras = (ctx.manifest or {}).get("extras") or {}
+    names = (extras.get("loader") or {}).get("geometry_datasets")
+    if names is None:  # manifests written before the list was recorded: the source sections
+        isce = ((extras.get("isce2") or {}).get("geometry") or {}).get("files") or {}
+        layers = {
+            "lat": ("latitude",),
+            "lon": ("longitude",),
+            "los": ("incidenceAngle", "azimuthAngle", "slantRangeDistance"),
+            "shadowMask": ("shadowMask",),
+        }
+        names = [n for base in isce for n in layers.get(base, ())]
+        if (extras.get("opera") or {}).get("static_file"):
+            names = ["incidenceAngle", "azimuthAngle", "slantRangeDistance", "shadowMask"]
+    return sorted({"height", *names})
+
+
 def _check_geometry_files(ctx) -> dict:
     exp_name = "geometryGeo.h5" if ctx.geocoded else "geometryRadar.h5"
     if ctx.geom_path is None:
@@ -624,9 +642,8 @@ def _check_geometry_files(ctx) -> dict:
         )
     length = int(_fattr(ctx.attrs, "LENGTH") or -1)
     width = int(_fattr(ctx.attrs, "WIDTH") or -1)
-    problems = []
-    if "height" not in ctx.gnames:
-        problems.append("height missing")
+    required = _written_geometry_datasets(ctx)
+    problems = [f"{n} missing" for n in required if n not in ctx.gnames]
     for n in ctx.gnames:
         if ctx.gshape[n] != (length, width):
             problems.append(f"{n} shape {ctx.gshape[n]} != {(length, width)}")
@@ -646,7 +663,7 @@ def _check_geometry_files(ctx) -> dict:
         "geometry.shapes",
         FAIL if problems else PASS,
         {"file": ctx.geom_path.name, "datasets": {n: list(ctx.gshape[n]) for n in ctx.gnames}},
-        {"shape": [length, width], "required": "height"},
+        {"shape": [length, width], "required": required},
         "; ".join(problems) or "all datasets match LENGTH/WIDTH; stack and geometry attrs agree",
     )
 

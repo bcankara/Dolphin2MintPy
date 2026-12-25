@@ -311,6 +311,7 @@ def load(
             "num_pairs": products.num_pairs,
             "num_dates": len(products.dates),
             "geocoded": bool(grid.is_geocoded),
+            "geometry_datasets": sorted(geom),
             "zeroed_mode": zeroed,
             "zeroed_pairs": products.extras.get("zeroed_pairs", []),
             "allow_partial_dem": bool(allow_partial_dem),

@@ -206,3 +206,43 @@ def test_relative_input_paths_validate_from_another_directory(tmp_path, monkeypa
     rep = val.validate(dolphin, work)
     bad = [c for c in rep["checks"] if c["status"] in ("WARN", "FAIL")]
     assert not bad, val.format_report(rep)
+
+
+# --------------------------------------------------------------------------------------
+# geometry datasets the loader wrote
+# --------------------------------------------------------------------------------------
+def _delete_dataset(work, kind, name):
+    with h5py.File(work / "inputs" / _files(kind)[1], "r+") as f:
+        del f[name]
+
+
+@pytest.mark.parametrize(
+    "name", ["shadowMask", "slantRangeDistance", "incidenceAngle", "azimuthAngle"]
+)
+def test_deleted_geometry_dataset_fails(good, tmp_path, name):
+    """A manifest without the dataset list: the source sections say what was written."""
+    kind, syn, work = _corrupt(good, tmp_path)
+    _delete_dataset(work, kind, name)
+    c = _by_name(val.validate(syn.work_dir, work))["geometry.shapes"]
+    assert c["status"] == "FAIL" and f"{name} missing" in c["detail"], c
+
+
+@pytest.mark.parametrize("kind", ["radar", "geo"])
+def test_loaded_geometry_datasets_are_required(tmp_path, kind):
+    dolphin, work = _load_case(tmp_path, kind)
+    man = json.loads((work / "metadata_manifest.json").read_text())
+    with h5py.File(work / "inputs" / _files(kind)[1]) as f:
+        assert man["extras"]["loader"]["geometry_datasets"] == sorted(f)
+    _delete_dataset(work, kind, "shadowMask")
+    c = _by_name(val.validate(dolphin, work))["geometry.shapes"]
+    assert c["status"] == "FAIL" and "shadowMask missing" in c["detail"], c
+
+
+def test_shadow_mask_without_source_file_is_not_required(tmp_path):
+    def drop_mask(iso):
+        for p in iso.isce_dir.rglob("shadowMask.rdr*"):
+            p.unlink()
+
+    dolphin, work = _load_case(tmp_path, "radar", edit=drop_mask)
+    c = _by_name(val.validate(dolphin, work))["geometry.shapes"]
+    assert c["status"] == "PASS" and "shadowMask" not in c["measured"]["datasets"], c
