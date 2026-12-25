@@ -251,12 +251,12 @@ def test_attribute_recorded_in_the_manifest_passes(good, tmp_path):
     assert c["status"] == "PASS", c
 
 
-def test_missing_manifest_is_not_applicable(good, tmp_path):
+def test_missing_manifest_still_fails_on_reference_attributes(good, tmp_path):
     kind, syn, work = _corrupt(good, tmp_path)
     (work / "metadata_manifest.json").unlink()
     _set_attrs(work / "inputs" / "ifgramStack.h5", REF_Y="10")
     c = _by_name(val.validate(syn.work_dir, work))["meta.unrecorded_attributes"]
-    assert c["status"] == "N/A" and "manifest" in c["detail"], c
+    assert c["status"] == "FAIL" and "manifest" in c["detail"], c
 
 
 def test_written_attributes_are_the_recorded_ones_plus_the_forced_ones(good):

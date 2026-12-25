@@ -1551,6 +1551,8 @@ def _check_dem_georef(ctx) -> dict | list:
     dem = inp.get("dem_file")
     if not ctx.geocoded:
         return _na(name, "radar-coordinate stack: no DEM warped onto the grid")
+    if ctx.manifest is None:
+        return _rec(name, WARN, None, None, "metadata_manifest.json missing; unverified")
     if not dem:
         return _na(name, "the manifest records no DEM file")
     from dolphin2mintpy.sources.dem_georef import detect_dem_georef
@@ -2021,6 +2023,8 @@ def _check_static_identity(ctx) -> dict | list:
     static = inp.get("static_file")
     if not ctx.geocoded:
         return _na(name, "radar-coordinate stack: no OPERA static layer")
+    if ctx.manifest is None:
+        return _rec(name, WARN, None, None, "metadata_manifest.json missing; unverified")
     if not static:
         return _na(name, "the manifest records no static file")
     if not Path(static).is_file():
@@ -2742,6 +2746,18 @@ def _dataset_attributes(path) -> dict:
     return out
 
 
+def _check_reference_attributes(ctx, name) -> dict:
+    """``meta.unrecorded_attributes`` without a manifest: only ``REF_*`` can still be judged.
+
+    The loader never writes a reference point, so those keys are unrecorded in any case.
+    """
+    found = sorted({k for attrs in (ctx.attrs, ctx.gattrs) for k in attrs if k.startswith("REF_")})
+    why = "metadata_manifest.json missing or unreadable: the recorded attributes are unknown"
+    if found:
+        why = f"attribute(s) the loader never writes: {', '.join(found)}; {why}"
+    return _rec(name, FAIL if found else WARN, {"reference_attributes": found}, None, why)
+
+
 def _check_unrecorded_attributes(ctx) -> dict:
     """Attributes in the loaded files that the loader did not write.
 
@@ -2756,7 +2772,7 @@ def _check_unrecorded_attributes(ctx) -> dict:
     name = "meta.unrecorded_attributes"
     man = ctx.manifest
     if man is None:
-        return _na(name, "metadata_manifest.json missing: the recorded attributes are unknown")
+        return _check_reference_attributes(ctx, name)
     recorded = (set(man.get("fields") or {}) - _MANIFEST_ONLY_KEYS) | _WRITER_ATTRS
     found = {}
     for label, attrs in (("ifgramStack.h5", ctx.attrs), ("geometry", ctx.gattrs)):

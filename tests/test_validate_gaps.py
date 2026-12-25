@@ -1,5 +1,7 @@
 """validate: attribute values, baselines of every date, lost manifest, paths, missing layers."""
 
+import json
+
 import h5py
 import numpy as np
 import pytest
@@ -109,3 +111,51 @@ def test_bperp_error_on_dates_outside_ten_pairs_fails(tmp_path, kind):
     assert checks["meta.bperp_closure"]["status"] == "PASS"
     c = checks["meta.bperp_independent"]
     assert c["status"] == "FAIL" and c["measured"]["n_pairs"] == len(pairs), c
+
+
+# --------------------------------------------------------------------------------------
+# lost manifest
+# --------------------------------------------------------------------------------------
+UNRECORDED = "meta.unrecorded_attributes"
+OPERA_FILE_CHECKS = ("geometry.static_identity", "geometry.dem_georef")
+
+
+def _lose_manifest(work, how):
+    path = work / "metadata_manifest.json"
+    if how == "missing":
+        path.unlink()
+    else:
+        path.write_text("{trunc")
+
+
+@pytest.mark.parametrize("how", ["missing", "truncated"])
+def test_reference_point_without_manifest_fails(good, tmp_path, how):
+    kind, syn, work = _corrupt(good, tmp_path)
+    _lose_manifest(work, how)
+    _set(work, "ifgramStack.h5", "REF_Y", "3")
+    _set(work, _files(kind)[1], "REF_X", "4")
+    rep = val.validate(syn.work_dir, work)
+    c = _by_name(rep)[UNRECORDED]
+    assert c["status"] == "FAIL" and val.exit_code(rep) == 1, c
+    assert "REF_Y" in c["detail"] and "REF_X" in c["detail"]
+
+
+@pytest.mark.parametrize("how", ["missing", "truncated"])
+def test_checks_that_need_the_manifest_warn_without_it(good, tmp_path, how):
+    kind, syn, work = _corrupt(good, tmp_path)
+    _lose_manifest(work, how)
+    checks = _by_name(val.validate(syn.work_dir, work))
+    assert checks[UNRECORDED]["status"] == "WARN", checks[UNRECORDED]
+    for name in OPERA_FILE_CHECKS:
+        assert checks[name]["status"] == ("WARN" if kind == "geo" else "N/A"), checks[name]
+
+
+def test_manifest_that_records_no_file_is_not_applicable(good, tmp_path):
+    kind, syn, work = _corrupt(good, tmp_path)
+    path = work / "metadata_manifest.json"
+    man = json.loads(path.read_text())
+    man["extras"].pop("opera", None)
+    path.write_text(json.dumps(man))
+    checks = _by_name(val.validate(syn.work_dir, work))
+    for name in OPERA_FILE_CHECKS:
+        assert checks[name]["status"] == "N/A", checks[name]
