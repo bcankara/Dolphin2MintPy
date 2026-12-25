@@ -10,6 +10,7 @@ import json
 import os
 import shutil
 import tempfile
+from pathlib import Path
 
 import h5py
 import numpy as np
@@ -531,3 +532,20 @@ def test_load_prints_no_mintpy_staging_line(geo, tmp_path, capsys):
     load_geo(geo, tmp_path / "m")
     out = capsys.readouterr().out
     assert ".d2m_stage_" not in out and "create HDF5 file" not in out
+
+
+def test_inputs_link_into_an_input_directory_is_refused(radar, tmp_path):
+    target = Path(radar["iso"].isce_dir) / "linked_out"
+    target.mkdir()
+    out = tmp_path / "m"
+    out.mkdir()
+    os.symlink(target, out / "inputs")
+    try:
+        with pytest.raises(ValueError, match="is inside the --isce-dir input"):
+            load_radar(radar, out)
+        assert os.listdir(target) == []
+    finally:
+        target.rmdir()
+    # the link now points nowhere: said before the conversion, not after it
+    with pytest.raises(ValueError, match="does not exist"):
+        load_radar(radar, out)

@@ -206,8 +206,13 @@ def load(
             raise ValueError(f"{opt} {Path(path).resolve()} is not a file")
     if out_dir.exists() and not out_dir.is_dir():
         raise ValueError(f"--out {out_dir.resolve()} exists and is not a directory")
-    if (out_dir / "inputs").exists() and not (out_dir / "inputs").is_dir():
-        raise ValueError(f"{(out_dir / 'inputs').resolve()} exists and is not a directory")
+    linked = out_dir / "inputs"
+    if linked.is_symlink():  # the outputs go where the link points
+        if not linked.exists():
+            raise ValueError(f"{linked} is a link to {resolve(linked)}, which does not exist")
+        check_not_input(linked, f"{linked} ->", input_opts)
+    if linked.exists() and not linked.is_dir():
+        raise ValueError(f"{linked.resolve()} exists and is not a directory")
 
     existing = _existing_outputs(out_dir)
     if existing and not overwrite:
