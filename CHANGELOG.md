@@ -5,6 +5,49 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 1.1.0
+
+Dataset values, attribute names, tolerances of the existing checks (except the wavelength one below)
+and default exit codes are those of 1.0.0.
+
+### Added
+
+- OPERA source: several bursts per date (`--static` takes a directory with one STATIC file per
+  burst). Each burst is matched with its own STATIC file, the geometry is merged in the order in
+  which Dolphin stitches the bursts, and the line of sight of overlapping bursts is compared.
+  `--allow-untested` is required: the merge was checked with one real burst cut into two overlapping
+  parts and processed by Dolphin 0.42.8, not yet with two adjacent real bursts. The bursts are in
+  `extras.opera.bursts`, `primary_burst` and `burst_overlap` of the manifest.
+- `validate --strict` (run file key `strict: true`): exit status 1 also when a check is `WARN`.
+- `validate` checks `network.pairs_complete` (pairs that `dolphin_config.yaml` asks for and the stack
+  lacks), `meta.manifest_values` (every attribute in both files against the manifest) and
+  `geometry.height_range` (-500 to 9000 m).
+- `validate` reports, not judged: `unwrap.closure` (share of pixels with a non-zero triplet closure)
+  and `env.dolphin_version` (Dolphin version against the tested one).
+- The manifest records the solid Earth tide flags of the CSLC files
+  (`extras.opera.solid_earth_tides`).
+
+### Fixed
+
+- A Dolphin run with the default Sentinel-1 wavelength (c / 5.405 GHz) was refused with OPERA input:
+  it differs by 4.7e-9 m from the rounded value in the CSLC files, and the tolerance was 1e-9 m. It
+  is now 1e-8 m, in `load` and in `meta.wavelength`.
+- A DEM with voids but no NoData tag was loaded as terrain (heights near -30 000 m). `load` now
+  stops with a message.
+- `meta.bperp_independent` recomputes every pair, not ten; an error on the other pairs passed.
+- Without a manifest, `REF_*` attributes are a `FAIL`, and the checks that need the manifest are
+  `WARN` instead of `N/A`. `geometry.shapes` requires every dataset the loader writes.
+- `~` in a path is expanded before the check that protects the input directories, and input paths are
+  stored as absolute paths, so that `validate` works from another directory.
+- `validate run.yaml` uses the zeroed mode recorded by `load`, not the value in the run file.
+- `inputs/` may be a link to another file system. A link into an input directory is refused.
+- `init` writes absolute side-data paths.
+- ISCE2: relative input paths of Dolphin are looked up from the Dolphin directory first, then from
+  the current directory.
+- `git_commit` in the manifest is recorded only from the checkout of this package.
+- SIGTERM and SIGHUP during `load` remove the staging directory, as Ctrl-C does.
+- Files whose names start with a dot (macOS `._*` files) are ignored.
+
 ## [1.0.0] - 2026-12-02
 
 ### Added

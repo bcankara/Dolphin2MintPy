@@ -5,7 +5,7 @@ It writes ``inputs/ifgramStack.h5`` and ``inputs/geometry{Radar,Geo}.h5`` direct
 MintPy's own helpers and records the provenance of every metadata field.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0.dev0"
 __author__ = "Burak Can Kara"
 
 from dolphin2mintpy.config import generate_config

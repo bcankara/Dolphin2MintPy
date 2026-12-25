@@ -15,7 +15,7 @@ pytest.importorskip("textual")
 
 from textual.widgets import DataTable, Input, OptionList  # noqa: E402
 
-from dolphin2mintpy import loader, runconfig  # noqa: E402
+from dolphin2mintpy import __version__, loader, runconfig  # noqa: E402
 from dolphin2mintpy.tui import art  # noqa: E402
 from dolphin2mintpy.tui.app import Dolphin2MintPyApp  # noqa: E402
 from dolphin2mintpy.tui.checks import (  # noqa: E402
@@ -140,7 +140,7 @@ def test_the_start_screen_shows_the_dolphin_and_the_credits_then_any_key_opens_t
             )
             text = screen_text(app)
             for line in (
-                "Dolphin2MintPy 1.0.0",
+                f"Dolphin2MintPy {__version__}",
                 "Write MintPy input files directly from a Dolphin InSAR run.",
                 "Burak Can Kara, Amasya University",
                 "https://github.com/bcankara/Dolphin2MintPy",

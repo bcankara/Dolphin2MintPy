@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dolphin2mintpy"
-version = "1.0.0"
+version = "1.1.0.dev0"
 description = "Write MintPy input files directly from a Dolphin InSAR run."
 readme = "README.md"
 license = "MIT"
