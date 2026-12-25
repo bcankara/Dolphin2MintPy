@@ -9,7 +9,7 @@
   ],
   "summary": {
     "status": "PASS",
-    "n_pass": 39,
+    "n_pass": 40,
     "n_warn": 0,
     "n_fail": 0,
     "n_info": 4,
@@ -60,6 +60,7 @@
     "geometry.latlon_complete": "N/A",
     "manifest.fallbacks": "PASS",
     "meta.unrecorded_attributes": "PASS",
+    "meta.manifest_values": "PASS",
     "geometry.nan_on_valid_phase": "PASS",
     "mintpy.check_loaded_dataset": "PASS",
     "network.pairs_complete": "N/A",

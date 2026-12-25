@@ -869,7 +869,7 @@ def test_geocoded_slant_bound_uses_static_extent_for_cropped_grid(good, tmp_path
         a[a != 0] += 1.0e6
         f["slantRangeDistance"][:] = a
     assert _status(val.validate(syn.work_dir, work), "meta.slant_range") == "FAIL"
-    monkeypatch.setattr(val, "_static_diagonal", lambda inp: 5.0e6)
+    monkeypatch.setattr(val, "_static_diagonal", lambda inp, bursts=None: 5.0e6)
     assert _status(val.validate(syn.work_dir, work), "meta.slant_range") == "PASS"
 
 

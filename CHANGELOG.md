@@ -32,8 +32,9 @@ and default exit codes are those of 1.0.0.
 - A Dolphin run with the default Sentinel-1 wavelength (c / 5.405 GHz) was refused with OPERA input:
   it differs by 4.7e-9 m from the rounded value in the CSLC files, and the tolerance was 1e-9 m. It
   is now 1e-8 m, in `load` and in `meta.wavelength`.
-- A DEM with voids but no NoData tag was loaded as terrain (heights near -30 000 m). `load` now
-  stops with a message.
+- OPERA source: a DEM with voids but no NoData tag was loaded as terrain (heights near -30 000 m).
+  `load` now stops with a message. The heights of ISCE2 input are checked too, but negative voids
+  are not found there, because ISCE2 `topozero` does not write heights below -500 m.
 - `meta.bperp_independent` recomputes every pair, not ten; an error on the other pairs passed.
 - Without a manifest, `REF_*` attributes are a `FAIL`, and the checks that need the manifest are
   `WARN` instead of `N/A`. `geometry.shapes` requires every dataset the loader writes.

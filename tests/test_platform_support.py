@@ -433,8 +433,10 @@ def test_citation_is_complete():
     assert "date-released" in text and "\ndoi:" in text
 
 
-def test_changelog_is_a_neutral_feature_list():
+def test_changelog_of_the_first_release_is_a_neutral_feature_list():
+    """Nothing was published before 1.0.0; later sections may name fixes to it."""
     text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    text = text[text.index("## [1.0.0]") :]
     assert re.search(r"^## \[\d+\.\d+\.\d+\] - \d{4}-\d{2}-\d{2}\r?$", text, re.MULTILINE)
     banned = re.compile(
         r"\b(fixed|previous version|earlier version|no longer|renamed|migrat\w+|removed|"
