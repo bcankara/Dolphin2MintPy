@@ -1134,6 +1134,17 @@ def _bperp_opera_series(ctx, dates, ref_date):
     )
 
 
+def _align_sign_jumps(series: dict, centre: dict) -> dict:
+    """``series`` of a scene point with the sign that ``centre`` has where Bperp is close to 0.
+
+    ``|B x r| / |r|`` keeps the along-track part of ``B`` (0.5 m in a Sentinel-1 example), so the
+    signed value does not pass through zero: it jumps from ``-0.55`` to ``+0.55`` m within a few
+    kilometres. A value closer to the centre value after a change of sign is on the other side of
+    that jump. The centre value itself, where the test is strict, is not changed.
+    """
+    return {d: -b if abs(-b - centre[d]) < abs(b - centre[d]) else b for d, b in series.items()}
+
+
 def _check_bperp_independent(ctx) -> dict:
     """Stored Bperp vs a recomputation from the orbits (sign and scale).
 
@@ -1157,7 +1168,7 @@ def _check_bperp_independent(ctx) -> dict:
     (the burst centre in the manifest), so the independent value at that point must agree to
     ``BPERP_OPERA_ABS_TOL``; the interpolation methods differ by millimetres. At four further
     points 5 km away the looser ``max(BPERP_ABS_TOL, BPERP_REL_TOL * max|recomputed|)`` and the
-    slope criterion apply.
+    slope criterion apply, with the sign jumps near zero removed (:func:`_align_sign_jumps`).
     """
     name = "meta.bperp_independent"
     if ctx.bperp is None or ctx.bperp.shape[0] != ctx.m or ctx.m == 0:
@@ -1184,6 +1195,7 @@ def _check_bperp_independent(ctx) -> dict:
         ImportError,
     ) as e:
         return _rec(name, WARN, None, None, f"orbit source not accessible: {e}; unverified")
+    all_series = {k: _align_sign_jumps(s, all_series["centre"]) for k, s in all_series.items()}
     redone_by_point = {k: np.array([s[b] - s[a] for a, b in pairs]) for k, s in all_series.items()}
     redone = redone_by_point["centre"]
     scale = float(np.max(np.abs(redone)))
@@ -1809,7 +1821,12 @@ def _loader_strides(ctx):
 
 
 def _swath_key(ctx) -> str:
-    swaths = (((ctx.manifest or {}).get("extras") or {}).get("acquisition") or {}).get("subswaths")
+    """Subswath of the stack; of the primary burst when several bursts were merged."""
+    extras = (ctx.manifest or {}).get("extras") or {}
+    primary = re.search(r"iw\d$", str((extras.get("opera") or {}).get("primary_burst") or ""), re.I)
+    if primary:
+        return primary.group(0).upper()
+    swaths = (extras.get("acquisition") or {}).get("subswaths")
     return str(swaths[0]).upper() if swaths else "IW2"
 
 

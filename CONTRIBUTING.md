@@ -1,6 +1,7 @@
 # Contributing
 
-Bug reports and input-type requests go through the issue templates. For code changes:
+Bug reports and input-type requests go through the issue templates. For code changes, branch from
+`develop` and open the pull request against it (`main` holds the released version):
 
 1. Create an environment with the dependencies from the README (conda-forge, including rasterio,
    MintPy, textual and rich) and install the package with `pip install --no-deps -e .` plus `pytest` and `ruff`.

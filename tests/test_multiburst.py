@@ -228,3 +228,31 @@ def test_suggestions_offer_the_static_directory(case, tmp_path):
     assert out == {"cslc_dir": str(cdir), "static": str(sdir)}
     assert detect.check_path("static", str(sdir)).level == detect.OK
     assert detect.check_path("static", str(cdir)).level == detect.ERROR
+
+
+def test_swath_of_the_primary_burst_is_used_for_the_looks():
+    """Bursts of two subswaths: NCORRLOOKS is recomputed with the resolution of the primary one."""
+
+    class Ctx:
+        manifest = {
+            "extras": {
+                "acquisition": {"subswaths": ["IW2", "IW3"]},
+                "opera": {"primary_burst": "t137_292329_iw3"},
+            }
+        }
+
+    assert val._swath_key(Ctx) == "IW3"
+    Ctx.manifest = {"extras": {"acquisition": {"subswaths": ["IW1"]}}}
+    assert val._swath_key(Ctx) == "IW1"
+    Ctx.manifest = {}
+    assert val._swath_key(Ctx) == "IW2"
+
+
+def test_sign_jump_of_a_small_baseline_is_removed_at_the_scene_points():
+    # values of three neighbouring OPERA bursts, 5 km south of the target and at the target
+    centre = {"20240108": 0.0, "20240120": 37.107, "20240308": 0.549}
+    south = {"20240108": 0.0, "20240120": 37.095, "20240308": -0.553}
+    assert val._align_sign_jumps(south, centre) == {**south, "20240308": 0.553}
+    # a large value of the wrong sign is still seen at the centre, which stays as it is
+    wrong = {d: -b for d, b in centre.items()}
+    assert val._align_sign_jumps(wrong, wrong) == wrong

@@ -15,9 +15,10 @@ and default exit codes are those of 1.0.0.
 - OPERA source: several bursts per date (`--static` takes a directory with one STATIC file per
   burst). Each burst is matched with its own STATIC file, the geometry is merged in the order in
   which Dolphin stitches the bursts, and the line of sight of overlapping bursts is compared.
-  `--allow-untested` is required: the merge was checked with one real burst cut into two overlapping
-  parts and processed by Dolphin 0.42.8, not yet with two adjacent real bursts. The bursts are in
-  `extras.opera.bursts`, `primary_burst` and `burst_overlap` of the manifest.
+  The merge was checked with three adjacent bursts of track 137 (T137-292329-IW2, T137-292329-IW3
+  and T137-292330-IW2, 6 dates, Dolphin 0.42.8) and with one burst cut into two overlapping parts.
+  That is one area and one Dolphin version, so `--allow-untested` is still required. The bursts are
+  in `extras.opera.bursts`, `primary_burst` and `burst_overlap` of the manifest.
 - `validate --strict` (run file key `strict: true`): exit status 1 also when a check is `WARN`.
 - `validate` checks `network.pairs_complete` (pairs that `dolphin_config.yaml` asks for and the stack
   lacks), `meta.manifest_values` (every attribute in both files against the manifest) and
@@ -36,6 +37,9 @@ and default exit codes are those of 1.0.0.
   `load` now stops with a message. The heights of ISCE2 input are checked too, but negative voids
   are not found there, because ISCE2 `topozero` does not write heights below -500 m.
 - `meta.bperp_independent` recomputes every pair, not ten; an error on the other pairs passed.
+- `meta.bperp_independent` failed for a correct OPERA stack when the sign of a small Bperp (0.55 m
+  in the example) changed between the target and a point 5 km away. The sign jump is now removed at
+  the four outer points; the comparison at the target is as strict as before.
 - Without a manifest, `REF_*` attributes are a `FAIL`, and the checks that need the manifest are
   `WARN` instead of `N/A`. `geometry.shapes` requires every dataset the loader writes.
 - `~` in a path is expanded before the check that protects the input directories, and input paths are
