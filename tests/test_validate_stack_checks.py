@@ -1,5 +1,6 @@
-"""``network.pairs_complete`` and ``unwrap.closure``."""
+"""``network.pairs_complete``, ``unwrap.closure`` and ``env.dolphin_version``."""
 
+import json
 import shutil
 
 import h5py
@@ -174,3 +175,46 @@ def test_closure_is_na_without_a_triplet_or_a_valid_pixel(tmp_path, pairs, value
     path, date_pairs = _stack(tmp_path / "s.h5", pairs, np.full((len(pairs), 9, 7), value))
     status, measured, _, detail = stack_checks.closure(path, date_pairs)
     assert status == "N/A" and measured is None and why in detail
+
+
+# ------------------------------------------------------------------------ env.dolphin_version
+def test_a_tested_dolphin_version_is_info(clean):
+    syn, work = clean
+    rep = val.validate(syn.work_dir, work)
+    c = _by_name(rep)["env.dolphin_version"]
+    assert c["status"] == "INFO" and c["measured"] == {"version": "0.42.8", "tested": True}, c
+    assert "not tested" not in c["detail"]
+
+
+@pytest.mark.parametrize("version", ["1.0.0", "0.42.7", "0.42.8.post1.dev3", "unknown"])
+def test_an_untested_dolphin_version_is_still_info_and_never_blocks(clean, tmp_path, version):
+    syn, work = clean
+    out = tmp_path / "mintpy"
+    shutil.copytree(work, out)
+    path = out / "metadata_manifest.json"
+    man = json.loads(path.read_text()) if path.is_file() else {"fields": {}}
+    man["fields"]["DOLPHIN_VERSION"] = {"value": version, "source": "dolphin_config"}
+    path.write_text(json.dumps(man))
+    rep = val.validate(syn.work_dir, out, strict=True)
+    c = _by_name(rep)["env.dolphin_version"]
+    assert c["status"] == "INFO" and c["measured"]["version"] == version
+    assert "not tested with this version" in c["detail"]
+
+
+def test_an_unknown_dolphin_version_is_na(clean, tmp_path):
+    syn, work = clean
+    d = tmp_path / "dolphin"
+    shutil.copytree(syn.work_dir, d)
+    (d / "dolphin.log").unlink()
+    cfg = yaml.safe_load((d / "dolphin_config.yaml").read_text())
+    cfg["log_file"] = None
+    (d / "dolphin_config.yaml").write_text(yaml.safe_dump(cfg))
+    out = tmp_path / "mintpy"
+    shutil.copytree(work, out)
+    path = out / "metadata_manifest.json"
+    if path.is_file():
+        man = json.loads(path.read_text())
+        man["fields"].pop("DOLPHIN_VERSION", None)
+        path.write_text(json.dumps(man))
+    c = _by_name(val.validate(d, out))["env.dolphin_version"]
+    assert c["status"] == "N/A" and "not recorded" in c["detail"], c

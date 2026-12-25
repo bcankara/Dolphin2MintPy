@@ -56,7 +56,7 @@ from dolphin2mintpy.geometry import (  # noqa: F401 - re-exported for callers of
     is_sentinel1,
 )
 from dolphin2mintpy.independent_mintpy_keys import MINTPY_CONSUMED_ATTRS, is_consumed
-from dolphin2mintpy.stack_checks import closure, pairs_complete
+from dolphin2mintpy.stack_checks import closure, dolphin_version, pairs_complete
 
 logger = logging.getLogger(__name__)
 
@@ -2828,6 +2828,12 @@ def _check_closure(ctx) -> dict:
     return _rec("unwrap.closure", *closure(ctx.stack_path, ctx.date_pairs))
 
 
+def _check_dolphin_version(ctx) -> dict:
+    recorded = _manifest_field(ctx, "DOLPHIN_VERSION") or {}
+    version = recorded.get("value") or ctx.cfg.get("dolphin_version")
+    return _rec("env.dolphin_version", *dolphin_version(version))
+
+
 # --------------------------------------------------------------------------------------
 # driver
 # --------------------------------------------------------------------------------------
@@ -3015,6 +3021,7 @@ def validate(
     checks += _safe("mintpy.check_loaded_dataset", _check_loaded_dataset, ctx)
     checks += _safe("network.pairs_complete", _check_pairs_complete, ctx)
     checks += _safe("unwrap.closure", _check_closure, ctx)
+    checks += _safe("env.dolphin_version", _check_dolphin_version, ctx)
     return _finish(info, checks, report_path, strict)
 
 

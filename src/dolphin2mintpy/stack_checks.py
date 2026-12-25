@@ -11,7 +11,9 @@ from pathlib import Path
 
 import numpy as np
 
-__all__ = ["closure", "pairs_complete"]
+from dolphin2mintpy.constants import DOLPHIN_TESTED_VERSIONS
+
+__all__ = ["closure", "dolphin_version", "pairs_complete"]
 
 #: A burst id in an OPERA file name, the form Dolphin groups its inputs by.
 _BURST_RE = re.compile(r"t\d{3}[-_]\d{6}[-_]iw[1-3]", re.IGNORECASE)
@@ -202,3 +204,21 @@ def closure(stack_path, date_pairs):
         "counts as zero; reported, not judged"
     )
     return "INFO", measured, None, detail
+
+
+def dolphin_version(version):
+    """The Dolphin version of the run against the range the package was tested with.
+
+    A pre-release, post-release or development build counts as outside the range.
+    """
+    if not version:
+        return "N/A", None, None, "the Dolphin version is not recorded"
+    low, high = DOLPHIN_TESTED_VERSIONS
+    number = lambda text: tuple(int(x) for x in text.split("."))  # noqa: E731
+    release = re.fullmatch(r"\d+\.\d+\.\d+", str(version))
+    inside = bool(release) and number(low) <= number(str(version)) <= number(high)
+    tested = low if low == high else f"{low} to {high}"
+    measured = {"version": str(version), "tested": inside}
+    said = "tested with this version" if inside else "not tested with this version"
+    detail = f"Dolphin {version}: {said} (tested: {tested}); reported, not judged"
+    return "INFO", measured, {"tested_versions": [low, high]}, detail
