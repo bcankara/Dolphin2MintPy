@@ -27,12 +27,17 @@ LOAD_OPTIONS = {
 }
 
 
-def expand(path) -> str | None:
+def expand(path, *, absolute: bool = False) -> str | None:
     """``path`` with a leading ``~`` replaced by the home directory; None stays None.
 
     Public functions apply it once on entry, so that a path is checked and used in one form.
+    With ``absolute`` it is also made absolute, without resolving symbolic links, for a path
+    that is stored and opened again from another directory.
     """
-    return None if path is None else os.path.expanduser(os.fspath(path))
+    if path is None:
+        return None
+    path = os.path.expanduser(os.fspath(path))
+    return os.path.abspath(path) if absolute else path
 
 
 def resolve(path) -> Path:

@@ -1,15 +1,19 @@
 """validate: attribute values, baselines of every date, lost manifest, paths, missing layers."""
 
 import json
+import os
 
 import h5py
 import numpy as np
 import pytest
+import synth
+from test_isce2 import DR, SR0, make_meta
 from test_validate import _by_name, _corrupt, build_mintpy_dir
 
 pytest.importorskip("rasterio")
 pytest.importorskip("mintpy")
 
+from dolphin2mintpy import loader  # noqa: E402
 from dolphin2mintpy import validate as val  # noqa: E402
 
 
@@ -159,3 +163,46 @@ def test_manifest_that_records_no_file_is_not_applicable(good, tmp_path):
     checks = _by_name(val.validate(syn.work_dir, work))
     for name in OPERA_FILE_CHECKS:
         assert checks[name]["status"] == "N/A", checks[name]
+
+
+# --------------------------------------------------------------------------------------
+# relative input paths given to load()
+# --------------------------------------------------------------------------------------
+def _load_case(root, kind, relative=False, edit=None):
+    """A synthetic case loaded by ``loader.load``; input paths relative to the cwd if asked."""
+    give = os.path.relpath if relative else str
+    out = root / "mintpy"
+    if kind == "radar":
+        syn, iso = synth.build_radar_case(root / "in")
+        synth.write_isce_iw_xmls(iso.isce_dir, syn, iso.truth, SR0, DR)
+        if edit is not None:
+            edit(iso)
+        loader.load(
+            give(syn.work_dir), "isce2", out, isce_dir=give(iso.isce_dir), isce_meta=make_meta()
+        )
+    else:
+        syn, op = synth.build_geo_case(root / "in")
+        dem, _ = synth.write_dem(root / "in" / "dem.tif", op)
+        loader.load(
+            give(syn.work_dir),
+            "opera",
+            out,
+            cslc_dir=give(op.cslc_dir),
+            static_file=give(op.static_file),
+            dem_file=give(dem),
+            dem_datum="ellipsoid",
+        )
+    return syn.work_dir, out
+
+
+@pytest.mark.parametrize("kind", ["radar", "geo"])
+def test_relative_input_paths_validate_from_another_directory(tmp_path, monkeypatch, kind):
+    root, other = tmp_path / "case", tmp_path / "other"
+    root.mkdir()
+    other.mkdir()
+    monkeypatch.chdir(root)
+    dolphin, work = _load_case(root, kind, relative=True)
+    monkeypatch.chdir(other)
+    rep = val.validate(dolphin, work)
+    bad = [c for c in rep["checks"] if c["status"] in ("WARN", "FAIL")]
+    assert not bad, val.format_report(rep)
