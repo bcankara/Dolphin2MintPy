@@ -85,6 +85,10 @@ MintPy 1.6.4 (`site-packages/mintpy`).
 
 Other warpers (for example `gdal.Warp` on a VRT with a compound CRS when PROJ has the geoid grid) can apply a geoid shift without a message. The rasterio warp used here does not shift: the heights are the values stored in the DEM. If the DEM heights are orthometric and the ellipsoidal heights are needed, convert the DEM before `load`.
 
+## Solid Earth tides (OPERA)
+
+The OPERA CSLC-S1 files state whether the product applied a solid Earth tide correction in slant range and in azimuth (`metadata/processing_information/parameters/`, `los_solid_earth_tides_applied` and `azimuth_solid_earth_tides_applied`; `load` counts both in `extras.opera.solid_earth_tides`), and the solid Earth tide step of MintPy 1.6.4 (`mintpy.solidEarthTides`, default `no`; `solid_earth_tides.py`) subtracts a PySolid tide from the time series without reading them, so check the flags before switching that step on.
+
 ## DEM georeference (OPERA)
 
 A DEM that has an ISCE `.xml` (pixel-centre `startingvalue`) or GDAL-written ENVI `.hdr` (`map info`, pixel corner) next to it (the `map_info` header of ISCE2 itself holds the centre and is ignored) is compared with its GDAL georeference by `sources/dem_georef.py`. ISCE2's `.vrt` renderer stores the centre coordinate as the corner, which shifts every pixel by half a pixel on both axes. A GeoTIFF or VRT copied from that `.vrt` keeps the shift and has no sidecar, so it is not detected; a half-pixel match on one axis only is `inconclusive`. When the origin of the raster differs from the sidecar corner by 0.5 pixel (tolerance 0.02) on an axis, `load` warps with the sidecar corner and the pixel size GDAL reads (the `.hdr` corner when there is one, else the `.xml` value minus half a pixel); any other difference is `inconclusive` and is not corrected. `extras.opera.dem_georef` holds the status, the sidecar files, the GDAL and corrected transforms, the pixel offsets and the shift in metres. `validate` repeats the detection (`geometry.dem_georef`) and applies the same correction when re-warping the DEM if the manifest says it was applied.

@@ -57,6 +57,7 @@ from dolphin2mintpy.geometry import (  # noqa: F401 - re-exported for callers of
 )
 from dolphin2mintpy.independent_mintpy_keys import MINTPY_CONSUMED_ATTRS, is_consumed
 from dolphin2mintpy.protect import expand
+from dolphin2mintpy.stack_checks import closure, dolphin_version, pairs_complete
 
 logger = logging.getLogger(__name__)
 
@@ -2883,6 +2884,21 @@ def _check_unw0_cc_positive(ctx, accs) -> dict:
     )
 
 
+def _check_pairs_complete(ctx) -> dict:
+    files = ctx.cfg.get("cslc_file_list") or []
+    return _rec("network.pairs_complete", *pairs_complete(ctx.dolphin_dir, files, ctx.date_pairs))
+
+
+def _check_closure(ctx) -> dict:
+    return _rec("unwrap.closure", *closure(ctx.stack_path, ctx.date_pairs))
+
+
+def _check_dolphin_version(ctx) -> dict:
+    recorded = _manifest_field(ctx, "DOLPHIN_VERSION") or {}
+    version = recorded.get("value") or ctx.cfg.get("dolphin_version")
+    return _rec("env.dolphin_version", *dolphin_version(version))
+
+
 # --------------------------------------------------------------------------------------
 # driver
 # --------------------------------------------------------------------------------------
@@ -2941,7 +2957,13 @@ def _open_context(dolphin_dir, mintpy_dir, sample_pairs, zeroed=None):
 
 
 def validate(
-    dolphin_dir, mintpy_dir, report_path=None, sample_pairs=None, zeroed=None, progress=None
+    dolphin_dir,
+    mintpy_dir,
+    report_path=None,
+    sample_pairs=None,
+    zeroed=None,
+    progress=None,
+    strict=False,
 ) -> dict:
     """Validate ``mintpy_dir/inputs`` against the Dolphin work directory it was loaded from.
 
@@ -2963,6 +2985,8 @@ def validate(
     progress : callable, optional
         ``progress(done, total)``, called before each pair of the pixel-level pass is read
         (``done`` pairs finished out of ``total``), and once more with ``done == total`` at the end.
+    strict : bool, optional
+        Exit status 1 also when a check is ``WARN``; the summary then holds ``strict: true``.
 
     Returns
     -------
@@ -2988,13 +3012,13 @@ def validate(
                 "dolphin2mintpy. No other check was run.",
             )
         )
-        return _finish(info, checks, report_path)
+        return _finish(info, checks, report_path, strict)
     try:
         ctx = _open_context(dolphin_dir, mintpy_dir, sample_pairs, zeroed)
         ctx.progress = progress
     except Exception as e:  # noqa: BLE001
         checks.append(_rec("inputs.open", FAIL, f"{type(e).__name__}: {e}", None, ""))
-        return _finish(info, checks, report_path)
+        return _finish(info, checks, report_path, strict)
 
     info.update(
         num_pairs=ctx.m,
@@ -3061,10 +3085,20 @@ def validate(
     checks += _safe("meta.unrecorded_attributes", _check_unrecorded_attributes, ctx)
     checks += _safe("geometry.nan_on_valid_phase", _check_geometry_nan, ctx, accs)
     checks += _safe("mintpy.check_loaded_dataset", _check_loaded_dataset, ctx)
-    return _finish(info, checks, report_path)
+    checks += _safe("network.pairs_complete", _check_pairs_complete, ctx)
+    checks += _safe("unwrap.closure", _check_closure, ctx)
+    checks += _safe("env.dolphin_version", _check_dolphin_version, ctx)
+    return _finish(info, checks, report_path, strict)
 
 
-def _finish(info, checks, report_path) -> dict:
+def _apply_strict(summary: dict) -> None:
+    """``--strict``: a WARN also gives exit status 1."""
+    summary["strict"] = True
+    if summary["n_warn"]:
+        summary["exit_code"] = 1
+
+
+def _finish(info, checks, report_path, strict=False) -> dict:
     n = {s: sum(c["status"] == s for c in checks) for s in (PASS, WARN, FAIL, INFO, NA)}
     status = FAIL if n[FAIL] else WARN if n[WARN] else PASS
     report = {
@@ -3080,6 +3114,8 @@ def _finish(info, checks, report_path) -> dict:
         },
         "checks": checks,
     }
+    if strict:
+        _apply_strict(report["summary"])
     report = _jsonable(report)
     if report_path is not None:
         report_path = Path(report_path)
@@ -3089,7 +3125,7 @@ def _finish(info, checks, report_path) -> dict:
 
 
 def exit_code(report: dict) -> int:
-    """1 if any check FAILed, else 0."""
+    """1 if any check FAILed (with ``strict``, or is WARN), else 0."""
     return int(report["summary"]["exit_code"])
 
 
@@ -3103,6 +3139,8 @@ def format_report(report: dict) -> str:
         f"  dolphin: {report.get('dolphin_dir')}",
         f"  mintpy : {report.get('mintpy_dir')}",
     ]
+    if s.get("strict") and s["n_warn"] and not s["n_fail"]:
+        lines.append(f"  exit 1 : strict mode and {s['n_warn']} warning(s); no check failed")
     if "num_pairs" in report:
         lines.append(f"  pairs  : {report['num_pairs']} (pixel-checked {report['pairs_checked']})")
     lines.append("")

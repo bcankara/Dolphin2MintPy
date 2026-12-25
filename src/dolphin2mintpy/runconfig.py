@@ -13,6 +13,7 @@ The file mirrors the arguments of :func:`dolphin2mintpy.loader.load` and
       isce_dir: /data/isce_stack
     validate:
       sample_pairs:
+      strict: false
 
 ``dolphin2mintpy init`` writes such a file, ``dolphin2mintpy load run.yaml`` runs it, and any
 command-line option overrides the value in the file. A relative path in the file is relative to
@@ -50,7 +51,7 @@ _TOP = ("dolphin_dir", "source", "out", "overwrite", "zeroed", "ncorrlooks", "al
 _SECTIONS = {
     ISCE2: ("isce_dir", "meta_file", "geom_dir", "baseline_dir", "src_offset"),
     OPERA: ("cslc_dir", "static", "dem", "dem_datum", "allow_partial_dem", "dem_georef_fix"),
-    "validate": ("sample_pairs",),
+    "validate": ("sample_pairs", "strict"),
 }
 _PATH_KEYS = (
     "dolphin_dir",
@@ -101,7 +102,7 @@ def _check_type(where: str, key: str, value):
         if key == "dem_datum" and value not in DATUMS:
             _fail(where, f"dem_datum must be one of {', '.join(DATUMS)}, got {value!r}")
         return value
-    if key in ("overwrite", "allow_partial_dem", "dem_georef_fix", "allow_untested"):
+    if key in ("overwrite", "allow_partial_dem", "dem_georef_fix", "allow_untested", "strict"):
         if not isinstance(value, bool):
             _fail(where, f"{key} must be true or false, got {value!r}")
         return value
@@ -337,6 +338,8 @@ def render_run_file(settings: dict, *, detected: dict | None = None) -> str:
         "validate:",
         "  # Run the pixel checks on N evenly spaced pairs only (unset: all pairs).",
         _line("sample_pairs", s.get("sample_pairs"), indent=2, hint="(unset: all pairs)"),
+        "  # Exit with status 1 also when a check is WARN (unset: only on FAIL).",
+        _line("strict", s.get("strict"), indent=2, hint="(unset: false)"),
         "",
     ]
     return "\n".join(lines)

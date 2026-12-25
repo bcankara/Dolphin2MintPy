@@ -10,6 +10,9 @@ EARTH_RADIUS = 6_371_008.8  # m
 DOLPHIN_CCL_NODATA = 65535  # uint16 connected-component nodata
 DOLPHIN_UNW_NODATA = 0.0  # unwrapped phase nodata (also coherence nodata)
 
+# Dolphin versions (lowest, highest) the package has been run with on real data
+DOLPHIN_TESTED_VERSIONS = ("0.42.8", "0.42.8")
+
 # MintPy convention: connectComponent value 0 means "invalid"
 MINTPY_CCL_NODATA = 0
 # Largest connected-component label that fits int16

@@ -162,7 +162,7 @@ examples:
   dolphin2mintpy mintpy-config --mintpy-dir ./mintpy
   dolphin2mintpy info --dolphin-dir ./dolphin
 
-exit status: 0 ok, 1 validate FAIL, 2 input error, 3 outputs exist (use --overwrite)
+exit status: 0 ok, 1 validate FAIL (or WARN with --strict), 2 input error, 3 outputs exist
 """,
     )
     parser.add_argument("--debug", action="store_true", help=_DEBUG_HELP)
@@ -297,7 +297,8 @@ exit status: 0 ok, 1 validate FAIL, 2 input error, 3 outputs exist (use --overwr
         parents=[_common()],
         help="Check written MintPy inputs against the Dolphin rasters.",
         description=(
-            "Exit status is 1 if any check fails. Directories can come from a run file "
+            "Exit status is 1 if any check fails (with --strict, also if one warns). "
+            "Directories can come from a run file "
             "(dolphin_dir and out); an option on the command line overrides the file."
         ),
     )
@@ -317,6 +318,12 @@ exit status: 0 ok, 1 validate FAIL, 2 input error, 3 outputs exist (use --overwr
         default=None,
         metavar="N",
         help="Run the pixel checks on N evenly spaced pairs only.",
+    )
+    p.add_argument(
+        "--strict",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Exit with status 1 also when a check is WARN (default off).",
     )
     _add_zeroed_options(p)  # without a flag, the mode recorded by the loader is reused
 
@@ -566,13 +573,13 @@ def _cmd_load(args):
 
 
 def _cmd_validate(args):
-    """Validate written inputs; exit 1 on any FAIL."""
+    """Validate written inputs; exit 1 on any FAIL (with --strict, also on a WARN)."""
     import importlib.util
 
     from dolphin2mintpy.protect import check_not_input, report_inputs
     from dolphin2mintpy.validate import exit_code, format_report, validate
 
-    settings = _collect(args, ("dolphin_dir", "sample_pairs"))
+    settings = _collect(args, ("dolphin_dir", "sample_pairs", "strict"))
     mintpy_dir = args.mintpy_dir
     if mintpy_dir is None and args.runfile:
         mintpy_dir = runconfig.read_run_file(args.runfile).get("out")
@@ -599,6 +606,7 @@ def _cmd_validate(args):
         sample_pairs=settings.get("sample_pairs"),
         # not the run file value: load may have overridden it; None means the recorded mode
         zeroed=args.zeroed,
+        strict=bool(settings.get("strict")),
     )
     print(format_report(report))
     if args.report:
